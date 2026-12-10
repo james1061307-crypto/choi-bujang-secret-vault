@@ -11,7 +11,7 @@ export async function runAttackChecks(config) {
       || app.pathname !== '/' || app.hostname.endsWith('.example')) {
     throw new Error('aleph.config.json의 실제 배포 주소를 먼저 넣어 주세요.');
   }
-  if (config.step === 4) {
+  if (config.step === 4 || config.step === 5) {
     const memoId = '11111111-1111-4111-8111-111111111111';
     const options = { redirect: 'error', signal: AbortSignal.timeout(10000) };
     const requests = [

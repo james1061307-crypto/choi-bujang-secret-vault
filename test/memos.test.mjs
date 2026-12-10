@@ -146,8 +146,8 @@ function createHandlers(store) {
   });
 }
 
-test('stage-four allowed routes declare the actual methods and paths', () => {
-  assert.equal(config.step, 4);
+test('stage-five allowed routes declare the actual methods and paths', () => {
+  assert.equal(config.step, 5);
   assert.deepEqual(config.allowedRoutes, [
     'GET /api/training-memos',
     'GET /api/memos',

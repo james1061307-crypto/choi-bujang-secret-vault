@@ -17,6 +17,30 @@ const env = {
   VERCEL_URL: 'student-defense-123.vercel.app',
 };
 
+test('stage-five attack checks keep anonymous and invalid-token traffic on server routes', async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  try {
+    globalThis.fetch = async (url, init) => {
+      requests.push({ url: String(url), method: init.method, headers: init.headers });
+      return new Response(JSON.stringify({ error: 'UNAUTHORIZED' }), { status: 401 });
+    };
+
+    const checks = await runAttackChecks({
+      step: 5,
+      publicAppUrl: 'https://student-defense.vercel.app',
+      originalApiUrl: 'https://student.supabase.co/rest/v1/training_memos',
+    });
+
+    assert.equal(checks.length, 7);
+    assert.ok(checks.every(check => check.observed === 'HTTP 401'));
+    assert.ok(requests.every(({ url }) => url.startsWith('https://student-defense.vercel.app/api/')));
+    assert.equal(requests.some(({ url }) => url.includes('student.supabase.co')), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('build identity uses Vercel Git and deployment metadata', () => {
   assert.deepEqual(deploymentIdentity(env, config), {
     schema: 'aleph.defense.deployment.v1',
