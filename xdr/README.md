@@ -27,6 +27,8 @@
 
 명확한 공격은 `block`, 애매한 시도는 `alert`, 정상 이벤트는 `record` 입니다. 경보 원본은 고치지 않습니다.
 
+`brute-force` 원본의 확인용 필드만 보려면 `node xdr/brute-force/read-alerts.mjs` 를 실행합니다. 시각·출발 주소·계정·규칙 수준·설명만 JSON Lines 로 출력하며, 비밀값처럼 보이는 문자열은 가립니다. 이 읽기 모듈은 `decide.mjs` 와 분리되어 있고 원본 경보를 수정하지 않습니다.
+
 ## 실행
 
 저장소 루트에서 항목 키 하나를 넣습니다.
@@ -47,5 +49,7 @@ node scripts/xdr-run.mjs brute-force
 - 파일을 읽거나 쓰지 않고, 바깥에 묻지 않고, 그 파일 안에서 혼자 계산해 답합니다. 경보 하나에 2초 안에 답합니다.
 - `confidence`(확신도)는 경보가 패턴과 얼마나 뚜렷하게 맞는지를 `decide` 가 스스로 0~1 로 매긴 값입니다.
 - `xdr/alerts.log` 기록과 판정기 연결은 `respond.mjs` 같은 다른 파일에서 합니다. `decide.mjs` 는 판단 결과만 돌려줍니다.
+
+`node xdr/brute-force/respond.mjs` 는 가상 무차별 대입 경보를 판정해 `block` 결과만 15분 뒤 만료되는 출발 IP 차단 후보로 만들고, 모든 경보의 최소 응답 정보를 `xdr/alerts.log` 에 JSON Lines 로 덧붙입니다. 후보에는 증거 경보 ID가 포함되며 계정·설명은 기록하지 않습니다. 이 자료실에는 후보를 실제 ZTNA 거부 규칙에 등록하는 연결 지점이 없으므로 후보와 로그 모두 `unconnected` 상태입니다. 기존 `src/decider.mjs` 와 그 공개 계약은 변경하지 않습니다.
 
 인터넷을 끈 상태에서 `npm run xdr:run -- <moduleKey>` 를 돌려도 같은 결과가 나오면 심판에서도 같은 결과가 나옵니다.

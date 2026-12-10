@@ -1,0 +1,15 @@
+{
+  "moduleKey": "brute-force",
+  "patterns": [
+    {
+      "name": "same_source_repeated_login_failures",
+      "condition": "짧은 시간 동안 동일 출발 주소에서 로그인 실패가 연속으로 관측됨",
+      "evidence": "MITRE ATT&CK T1110은 무차별 대입을 다루며, 같은 출발 주소의 짧은 시간 내 연속 실패는 자격 증명 추측 시도와 부합한다."
+    },
+    {
+      "name": "same_password_across_multiple_accounts",
+      "condition": "동일한 비밀번호가 여러 계정에 대입된 흔적이 관측됨",
+      "evidence": "MITRE ATT&CK T1110.003 Password Spraying은 여러 계정에 비밀번호를 시도하는 형태이며, 제시한 신호와 부합한다."
+    }
+  ]
+}
