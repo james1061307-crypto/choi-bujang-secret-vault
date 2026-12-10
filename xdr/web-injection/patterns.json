@@ -1,0 +1,30 @@
+{
+    "moduleKey":  "web-injection",
+    "patterns":  [
+                     {
+                         "name":  "sql_injection",
+                         "condition":  "웹 요청 인자에서 SQL 구문 삽입 또는 데이터베이스 조회 구문 조작 신호가 관측됨",
+                         "evidence":  "MITRE ATT\u0026CK T1190 및 CWE-89: 공개 웹 애플리케이션의 SQL 주입 취약점 악용"
+                     },
+                     {
+                         "name":  "script_injection",
+                         "condition":  "웹 요청에서 스크립트 태그 또는 스크립트 삽입 표식이 관측됨",
+                         "evidence":  "MITRE CWE-79: 웹 입력값을 통한 스크립트 주입이며 공개 앱 악용 탐지의 관련 신호"
+                     },
+                     {
+                         "name":  "path_traversal",
+                         "condition":  "웹 요청 경로에서 상위 디렉터리 접근 또는 반복적인 경로 이탈 표기가 관측됨",
+                         "evidence":  "MITRE ATT\u0026CK T1190 및 CWE-22: 경로 검증 취약점을 이용한 제한 디렉터리 이탈"
+                     },
+                     {
+                         "name":  "command_injection",
+                         "condition":  "웹 요청 인자에서 명령 구분자 또는 명령 주입 표식이 반복적으로 관측됨",
+                         "evidence":  "MITRE ATT\u0026CK T1190 관련 공개 앱 취약점 악용 및 CWE-78 명령 주입"
+                     },
+                     {
+                         "name":  "unconfirmed_web_injection",
+                         "condition":  "비정상적으로 긴 요청 주소, 이상 검색 또는 단발성 주입 의심 표식이 관측되지만 공격 유형을 확정할 근거가 부족함",
+                         "evidence":  "MITRE ATT\u0026CK T1190 및 DET0080: 비정상 웹 요청은 초기 의심 신호이며 추가 증거 없이 공격을 확정하지 않음"
+                     }
+                 ]
+}

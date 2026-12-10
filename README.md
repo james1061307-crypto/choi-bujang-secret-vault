@@ -38,3 +38,20 @@
 [AGENTS.md](AGENTS.md)를 먼저 읽히고 한 번에 한 제작 단위만 요청하세요. 이후 로그인, 허용 경로, 원본 API 주소, 정책 규칙은 해당 단계 원고와 계약에 맞춰 추가합니다. 비밀번호·토큰·서버 전용 키·실제 학생 기록을 코드, Git, 제출 묶음에 넣지 않습니다.
 
 `src/decider.mjs`와 `src/detect.mjs`의 로컬 시험은 반 엔진이나 운영 심판의 결과가 아닙니다. 1단계 이후 제출 묶음 계약 `aleph.defense.submission.v2`는 `scripts/bundle.mjs`에 남아 있으며, 코딩 도구가 해당 단계의 최신 배포 주소와 Git 원격을 맞춘 뒤 사용합니다.
+
+## XDR-02 웹 주입 공격 탐지
+
+- SQL Injection, Script Injection, Path Traversal, Command Injection 및 미확정 주입 의심 신호 탐지
+- 원본 경보 26건 처리
+- block 8건, alert 9건, record 9건
+- 정상 이벤트 오탐 차단 0건
+- 차단 후보 8건 생성 및 15분 만료 시간 적용
+- 실제 ZTNA 차단 연동은 미구현 상태
+- 기존 테스트 31건 통과
+
+### 실행 방법
+
+- node xdr/web-injection/read-alerts.mjs
+- node xdr/web-injection/respond.mjs
+- npm run xdr:run -- web-injection
+- node --test test
