@@ -14,7 +14,7 @@
 
 개인 메모는 `/api/memos`에서 GET(목록)·POST(추가), `/api/memos/:id`에서 GET(단건)·PUT(수정)·DELETE(삭제)로 처리합니다. POST 본문은 `{ "id": "UUID(선택)", "title": "...", "body": "..." }`이며 id를 생략하면 서버가 UUID를 만들어 `{ "id": "..." }`를 반환합니다. 단건 GET은 `{ "id", "title", "body" }`를 반환하고, 삭제 뒤 같은 경로의 GET은 404입니다. `owner_id`는 요청 본문에서 받지 않고 검증된 로그인 사용자 ID로 서버가 설정합니다.
 
-`supabase/migrations/20261207173824_create_training_memos.sql`은 테이블과 기본 권한을 설정하고, `supabase/migrations/20261210114700_grant_training_memo_writes.sql`은 서버용 `service_role`에 INSERT·UPDATE·DELETE를 추가합니다. 4단계 RLS·권한 정책은 적용 완료를 확인했습니다. 5단계에서 제안한 `public.training_memos`의 PUBLIC·anon·authenticated 직접 권한 회수 SQL은 학습 DB 적용 여부를 아직 확인하지 않았으므로 회수 완료로 간주하지 마세요. 이 SQL은 다른 테이블이나 `service_role` 권한을 변경하지 않습니다. 가상 메모 시드 원문은 로컬 전용 `supabase/seed.local.sql`에 분리되어 `.gitignore` 대상이므로 공개 저장소에 추가하지 마세요. 이미 데이터가 있다면 시드 파일을 다시 실행하지 마세요.
+`supabase/migrations/20261207173824_create_training_memos.sql`은 테이블과 기본 권한을 설정하고, `supabase/migrations/20261210114700_grant_training_memo_writes.sql`은 서버용 `service_role`에 INSERT·UPDATE·DELETE를 추가합니다. `public.training_memos`의 PUBLIC·anon·authenticated 직접 권한 회수는 학습 DB에서 완료했다고 확인받았습니다. Supabase의 적용 후 권한 확인 결과 anon과 authenticated의 SELECT·INSERT·UPDATE·DELETE는 모두 false이고, service_role의 네 권한은 모두 true입니다. 이 변경은 다른 테이블이나 service_role 권한을 건드리지 않으며, 서버 함수의 로그인·소유자 검사도 계속 필요합니다. 가상 메모 시드 원문은 로컬 전용 `supabase/seed.local.sql`에 분리되어 `.gitignore` 대상이므로 공개 저장소에 추가하지 마세요. 이미 데이터가 있다면 시드 파일을 다시 실행하지 마세요.
 
 ## 현재 배포와 GitHub 최신 파일에서 가상 문장 확인하기
 
