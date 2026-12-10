@@ -97,17 +97,11 @@ function hasPasswordVariation(description) {
   return /비밀번호.{0,16}(?:한 글자씩|조금씩|하나씩).{0,16}(?:바꿔|변경)/u.test(description);
 }
 
-function hasFailureThenSuccess(description) {
-  return /실패.{0,32}뒤(?:에)?\s*성공/u.test(description)
-    || /fail(?:ed|ure|ures?).{0,32}then.{0,24}success/iu.test(description);
-}
-
 function hasReinforcingSignal(alert, description, count, targetAccountCount, samePasswordAcrossAccounts) {
   return count > 1
     || targetAccountCount > 1
     || samePasswordAcrossAccounts
     || hasPasswordVariation(description)
-    || hasFailureThenSuccess(description)
     || /계정 이름을 바꿔 가며|잠금 뒤|평소와 다른 주소|같은 간격|연속|이어졌|쌓였/u
       .test(description)
     || (getTimeConfidence(description) >= 0.08 && getRuleLevelConfidence(alert) >= 0.08);
@@ -172,13 +166,10 @@ export function decide(alert) {
     targetAccountCount,
     samePasswordAcrossAccounts,
   );
-  const failureThenSuccess = hasFailureThenSuccess(description);
   const confidence = getFailureConfidence(alert, description, count, targetAccountCount, reinforced);
   const reason = samePasswordAcrossAccounts
     ? PATTERNS[1].name
-    : count <= 1 && failureThenSuccess
-      ? 'single_failure_followed_by_success'
-      : PATTERNS[0].name;
+    : PATTERNS[0].name;
   if (count <= 1 && !reinforced) {
     return getDecision(0.49, 'insufficient_attack_signals');
   }
