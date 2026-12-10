@@ -13,7 +13,6 @@ const PATTERNS = Object.freeze([
 
 const CONFIDENCE = Object.freeze({
   noMatch: 0.2,
-  failureWithContext: 0.55,
 });
 
 function isRecord(value) {
@@ -98,25 +97,31 @@ function hasPasswordVariation(description) {
   return /비밀번호.{0,16}(?:한 글자씩|조금씩|하나씩).{0,16}(?:바꿔|변경)/u.test(description);
 }
 
+function hasFailureThenSuccess(description) {
+  return /실패.{0,32}뒤(?:에)?\s*성공/u.test(description)
+    || /fail(?:ed|ure|ures?).{0,32}then.{0,24}success/iu.test(description);
+}
+
 function hasReinforcingSignal(alert, description, count, targetAccountCount, samePasswordAcrossAccounts) {
   return count > 1
     || targetAccountCount > 1
     || samePasswordAcrossAccounts
     || hasPasswordVariation(description)
+    || hasFailureThenSuccess(description)
     || /계정 이름을 바꿔 가며|잠금 뒤|평소와 다른 주소|같은 간격|연속|이어졌|쌓였/u
       .test(description)
     || (getTimeConfidence(description) >= 0.08 && getRuleLevelConfidence(alert) >= 0.08);
 }
 
-function getFailureConfidence(alert, description, count, targetAccountCount) {
+function getFailureConfidence(alert, description, count, targetAccountCount, reinforced) {
   const sourceAddress = alert.data?.srcip;
   const account = alert.data?.srcuser;
   const hasSourceAddress = typeof sourceAddress === 'string' && sourceAddress.trim() !== '';
   const hasAccount = (typeof account === 'string' && account.trim() !== '')
     || targetAccountCount > 0;
-  let confidence = hasSourceAddress && hasAccount
-    ? CONFIDENCE.failureWithContext
-    : hasSourceAddress || hasAccount ? 0.48 : 0.4;
+  let confidence = hasSourceAddress && hasAccount ? 0.4
+    : hasSourceAddress || hasAccount ? 0.33 : 0.25;
+  if (reinforced) confidence += 0.15;
 
   confidence += getCountConfidence(count);
   confidence += getTimeConfidence(description);
@@ -160,12 +165,21 @@ export function decide(alert) {
   }
 
   const count = getAttemptCount(alert, description);
-  const confidence = getFailureConfidence(alert, description, count, targetAccountCount);
+  const reinforced = hasReinforcingSignal(
+    alert,
+    description,
+    count,
+    targetAccountCount,
+    samePasswordAcrossAccounts,
+  );
+  const failureThenSuccess = hasFailureThenSuccess(description);
+  const confidence = getFailureConfidence(alert, description, count, targetAccountCount, reinforced);
   const reason = samePasswordAcrossAccounts
     ? PATTERNS[1].name
-    : PATTERNS[0].name;
-  if (count <= 1
-      && !hasReinforcingSignal(alert, description, count, targetAccountCount, samePasswordAcrossAccounts)) {
+    : count <= 1 && failureThenSuccess
+      ? 'single_failure_followed_by_success'
+      : PATTERNS[0].name;
+  if (count <= 1 && !reinforced) {
     return getDecision(0.49, 'insufficient_attack_signals');
   }
   return getDecision(confidence, reason);

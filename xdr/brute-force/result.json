@@ -130,9 +130,9 @@
     },
     {
       "alertId": "bf-22",
-      "action": "record",
-      "confidence": 0.49,
-      "reason": "insufficient_attack_signals"
+      "action": "alert",
+      "confidence": 0.55,
+      "reason": "single_failure_followed_by_success"
     },
     {
       "alertId": "bf-23",
@@ -173,7 +173,7 @@
   ],
   "counts": {
     "block": 10,
-    "alert": 8,
-    "record": 10
+    "alert": 9,
+    "record": 9
   }
 }

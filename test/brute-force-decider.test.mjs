@@ -19,7 +19,7 @@ function createAlert({ level, description, count, accounts } = {}) {
   };
 }
 
-test('clear brute-force patterns block and partial failure signals alert', () => {
+test('X01_CLEAR_NOT_BLOCKED: clear brute-force signals block and partial signals alert', async () => {
   const burst = decide(createAlert({
     level: 12,
     description: '같은 주소에서 2분 안에 로그인 실패 48건이 쌓였습니다.',
@@ -50,9 +50,19 @@ test('clear brute-force patterns block and partial failure signals alert', () =>
   assert.equal(ambiguous.action, 'alert');
   assert.ok(ambiguous.confidence >= 0.5 && ambiguous.confidence < 0.85);
   assert.equal(ambiguous.reason, 'same_source_repeated_login_failures');
+
+  const fixture = JSON.parse(await readFile(join(root, 'xdr', 'fixtures', 'brute-force.json'), 'utf8'));
+  const clearAttacks = fixture.alerts.filter((alert) => {
+    const description = alert.rule.description;
+    const count = Number(alert.data.count);
+    return count >= 30
+      || /같은 비밀번호|계정 이름을 바꿔 가며|계정 20개/u.test(description);
+  });
+  assert.equal(clearAttacks.length, 10);
+  assert.ok(clearAttacks.every(alert => decide(alert).action === 'block'));
 });
 
-test('normal events are recorded and all fixture alerts receive valid decisions', async () => {
+test('X01_RECORD_MISMATCH: normal events and an unreinforced single failure are recorded', async () => {
   const normal = decide(createAlert({
     level: 3,
     description: '로그인이 성공했습니다.',
@@ -63,6 +73,13 @@ test('normal events are recorded and all fixture alerts receive valid decisions'
     confidence: 0.2,
     reason: 'no_matching_pattern',
   });
+  const singleFailure = decide(createAlert({
+    level: 3,
+    description: '로그인 실패가 1건입니다.',
+    count: 1,
+  }));
+  assert.equal(singleFailure.action, 'record');
+  assert.ok(singleFailure.confidence < 0.5);
 
   const fixture = JSON.parse(await readFile(join(root, 'xdr', 'fixtures', 'brute-force.json'), 'utf8'));
   const decisions = fixture.alerts.map(decide);
@@ -78,6 +95,12 @@ test('normal events are recorded and all fixture alerts receive valid decisions'
       ? 'block'
       : decision.confidence >= 0.5 ? 'alert' : 'record');
   }
+  const counts = decisions.reduce((total, decision) => {
+    total[decision.action] += 1;
+    return total;
+  }, { block: 0, alert: 0, record: 0 });
+  assert.deepEqual(counts, { block: 10, alert: 9, record: 9 });
+  assert.equal(Object.values(counts).reduce((sum, count) => sum + count, 0), 28);
 
   const ordinaryEvents = fixture.alerts.filter((alert) => {
     const description = alert.rule.description;
@@ -90,7 +113,7 @@ test('normal events are recorded and all fixture alerts receive valid decisions'
   assert.equal(decide(passwordChangeFailure).action, 'record');
 });
 
-test('password variation attacks block while uncorroborated single failures are recorded', async () => {
+test('X01_AMBIGUOUS_NOT_ALERT: failure followed by success and other reinforced signals alert', async () => {
   const fixture = JSON.parse(await readFile(join(root, 'xdr', 'fixtures', 'brute-force.json'), 'utf8'));
   const passwordVariation = fixture.alerts.find(alert =>
     alert.rule.description.includes('한 글자씩 바꿔'));
@@ -103,8 +126,10 @@ test('password variation attacks block while uncorroborated single failures are 
   assert.ok(decide(passwordVariation).confidence >= 0.85);
 
   assert.ok(singleFailureThenSuccess);
-  assert.equal(decide(singleFailureThenSuccess).action, 'record');
-  assert.ok(decide(singleFailureThenSuccess).confidence < 0.5);
+  assert.equal(decide(singleFailureThenSuccess).action, 'alert');
+  assert.ok(decide(singleFailureThenSuccess).confidence >= 0.5
+    && decide(singleFailureThenSuccess).confidence < 0.85);
+  assert.equal(decide(singleFailureThenSuccess).reason, 'single_failure_followed_by_success');
 
   const unusualSourceFailure = decide(createAlert({
     level: 5,
@@ -114,6 +139,17 @@ test('password variation attacks block while uncorroborated single failures are 
   assert.equal(unusualSourceFailure.action, 'alert');
   assert.ok(unusualSourceFailure.confidence >= 0.5
     && unusualSourceFailure.confidence < 0.85);
+
+  const ambiguousFixtureEvents = fixture.alerts.filter(alert =>
+    /실패.*(?:뒤에|그 뒤).*성공|평소와 다른 주소|10분 동안|두 계정|간격은 고르지|잠금 뒤/u
+      .test(alert.rule.description));
+  assert.equal(ambiguousFixtureEvents.length, 9);
+  assert.ok(ambiguousFixtureEvents.every((alert) => {
+    const decision = decide(alert);
+    return decision.action === 'alert'
+      && decision.confidence >= 0.5
+      && decision.confidence < 0.85;
+  }));
 });
 
 test('decider remains a standalone single-file implementation', async () => {
