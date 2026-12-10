@@ -6,7 +6,7 @@ import { runAttackChecks } from '../src/attack-check.mjs';
 const config = {
   step: 1,
   judgeIssuer: 'https://aleph-judge-production.up.railway.app/defense/judge',
-  sampleMarker: 'SAMPLE_NOTE_1',
+  sampleMarker: 'TEST_NOTE_MARKER',
   publicAppUrl: 'https://student-defense.vercel.app',
 };
 const env = {
@@ -29,7 +29,9 @@ test('build identity uses Vercel Git and deployment metadata', () => {
   });
   assert.throws(() => deploymentIdentity({ ...env, VERCEL_GIT_PROVIDER: undefined }, config));
   assert.throws(() => deploymentIdentity({ ...env, VERCEL_GIT_COMMIT_SHA: 'short' }, config));
-  assert.equal(deploymentIdentity(env, { ...config, step: 2 }).step, 2);
+  const stepTwoIdentity = deploymentIdentity(env, { ...config, step: 2, sampleMarker: undefined });
+  assert.equal(stepTwoIdentity.step, 2);
+  assert.equal('sampleMarker' in stepTwoIdentity, false);
 });
 
 test('first attack check reads public data.json without credentials', async () => {
@@ -40,7 +42,7 @@ test('first attack check reads public data.json without credentials', async () =
     globalThis.fetch = async (url, init) => {
       requestUrl = String(url);
       options = init;
-      return new Response(JSON.stringify({ sampleMarker: 'SAMPLE_NOTE_1', notes: [{ title: '가상' }] }), {
+      return new Response(JSON.stringify({ sampleMarker: 'TEST_NOTE_MARKER', notes: [{ title: '가상' }] }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
       });

@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { deploymentIdentity } from './deployment-identity.mjs';
 
@@ -18,7 +18,8 @@ if (config.step === 1) {
   await copyFile(source, output);
   console.log('실습용 공개 자료를 public/data.json에 복사했습니다.');
 } else {
-  console.log(`${config.step}단계에서는 public/data.json을 복사하지 않습니다.`);
+  await rm(output, { force: true });
+  console.log(`${config.step}단계에서는 public/data.json을 제거하고 복사하지 않습니다.`);
 }
 if (!process.argv.includes('--local')) {
   const identity = deploymentIdentity(process.env, config);
