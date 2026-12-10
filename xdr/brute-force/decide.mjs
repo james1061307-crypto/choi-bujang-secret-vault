@@ -11,12 +11,9 @@ const PATTERNS = Object.freeze([
   }),
 ]);
 
-const HIGH_WAZUH_LEVEL = 10;
 const CONFIDENCE = Object.freeze({
-  exactSpray: 0.98,
-  clearBurst: 0.92,
-  partialFailure: 0.68,
   noMatch: 0.2,
+  failureWithContext: 0.55,
 });
 
 function isRecord(value) {
@@ -34,31 +31,97 @@ function getAttemptCount(alert, description) {
     : typeof rawCount === 'string' && /^\d+$/u.test(rawCount.trim())
       ? Number(rawCount)
       : Number.NaN;
-  if (Number.isFinite(fieldCount) && fieldCount > 0) return fieldCount;
+  if (Number.isSafeInteger(fieldCount) && fieldCount > 0) return fieldCount;
   const describedCount = description.match(/(\d+)\s*건/u);
   return describedCount ? Number(describedCount[1]) : 0;
 }
 
-function getAccountCount(value) {
+function countListedAccounts(value) {
   if (Array.isArray(value)) return value.length;
   if (typeof value !== 'string' || !value.trim()) return 0;
   try {
     const parsed = JSON.parse(value);
     if (Array.isArray(parsed)) return parsed.length;
   } catch {
-    // Non-JSON account lists are handled as delimited text below.
+    // Delimited account lists are handled below.
   }
   return value.split(/[,\s;|]+/u).filter(Boolean).length;
 }
 
-function mentionsMultipleAccounts(alert, description) {
-  return getAccountCount(alert?.data?.accounts) > 1
-    || /여러 계정|서로 다른 계정|계정\s*\d+\s*개/u.test(description);
+function getTargetAccountCount(alert, description) {
+  const fieldCount = countListedAccounts(alert?.data?.accounts);
+  const describedCounts = [...description.matchAll(/계정\s*(\d+)\s*개/gu)]
+    .map(([, count]) => Number(count));
+  const describedCount = describedCounts.length ? Math.max(...describedCounts) : 0;
+  const mentionsMultipleAccounts = /여러 계정|서로 다른 계정|두 계정|계정 이름을 바꿔 가며/u
+    .test(description);
+  return Math.max(fieldCount, describedCount, mentionsMultipleAccounts ? 2 : 0);
 }
 
-function hasBurstContext(description) {
-  return /\d+\s*분/u.test(description)
-    || /같은 간격|연속|이어졌|쌓였/u.test(description);
+function getCountConfidence(count) {
+  let confidence = 0;
+  if (count >= 2) confidence += 0.04;
+  if (count >= 5) confidence += 0.05;
+  if (count >= 10) confidence += 0.08;
+  if (count >= 30) confidence += 0.12;
+  if (count >= 50) confidence += 0.1;
+  return confidence;
+}
+
+function getTimeConfidence(description) {
+  const minutesMatch = description.match(/(\d+)\s*분/u);
+  if (minutesMatch) {
+    const minutes = Number(minutesMatch[1]);
+    if (minutes <= 2) return 0.12;
+    if (minutes <= 5) return 0.08;
+    if (minutes <= 10) return 0.05;
+  }
+  if (/같은 간격|연속|이어졌|쌓였/u.test(description)) return 0.05;
+  if (/수업 시작 무렵/u.test(description)) return 0.03;
+  return 0;
+}
+
+function getRuleLevelConfidence(alert) {
+  const rawLevel = alert?.rule?.level;
+  const level = typeof rawLevel === 'number'
+    ? rawLevel
+    : typeof rawLevel === 'string' && /^\d+$/u.test(rawLevel.trim())
+      ? Number(rawLevel)
+      : Number.NaN;
+  if (!Number.isFinite(level)) return 0;
+  if (level >= 10) return 0.08;
+  if (level >= 7) return 0.04;
+  return 0;
+}
+
+function getFailureConfidence(alert, description, count, targetAccountCount) {
+  const sourceAddress = alert.data?.srcip;
+  const account = alert.data?.srcuser;
+  const hasSourceAddress = typeof sourceAddress === 'string' && sourceAddress.trim() !== '';
+  const hasAccount = (typeof account === 'string' && account.trim() !== '')
+    || targetAccountCount > 0;
+  let confidence = hasSourceAddress && hasAccount
+    ? CONFIDENCE.failureWithContext
+    : hasSourceAddress || hasAccount ? 0.48 : 0.4;
+
+  confidence += getCountConfidence(count);
+  confidence += getTimeConfidence(description);
+  confidence += getRuleLevelConfidence(alert);
+
+  if (targetAccountCount > 1) confidence += 0.08;
+  if (targetAccountCount >= 10) confidence += 0.05;
+  if (/같은 비밀번호|same password/iu.test(description) && targetAccountCount > 1) {
+    confidence += 0.25;
+  }
+  if (/비밀번호.{0,16}(?:한 글자씩|조금씩|하나씩).{0,16}(?:바꿔|변경)/u.test(description)) {
+    confidence += 0.18;
+  }
+  if (/계정 이름을 바꿔 가며/u.test(description)) confidence += 0.1;
+  if (/잠금 뒤/u.test(description)) confidence += 0.06;
+  if (/평소와 다른 주소/u.test(description)) confidence += 0.03;
+  if (/간격이 고르지 않/u.test(description)) confidence -= 0.04;
+
+  return Math.max(0, Math.min(0.99, confidence));
 }
 
 function getDecision(confidence, reason) {
@@ -70,29 +133,26 @@ export function decide(alert) {
   if (!isRecord(alert)) return getDecision(CONFIDENCE.noMatch, 'no_matching_pattern');
 
   const description = getDescription(alert);
-  const repeatedFailure = description.includes('실패')
-    && !description.includes('비밀번호 변경')
-    && getAttemptCount(alert, description) > 1;
-  const hasSourceAddress = typeof alert.data?.srcip === 'string' && alert.data.srcip.trim() !== '';
-  const level = alert.rule?.level;
-  const highLevel = typeof level === 'number' && Number.isFinite(level)
-    && level >= HIGH_WAZUH_LEVEL;
-
-  const samePasswordAcrossAccounts = description.includes('같은 비밀번호')
-    && mentionsMultipleAccounts(alert, description);
-  if (samePasswordAcrossAccounts) {
-    return getDecision(CONFIDENCE.exactSpray, PATTERNS[1].name);
+  if (/비밀번호 변경 화면|password change/iu.test(description)) {
+    return getDecision(CONFIDENCE.noMatch, 'no_matching_pattern');
   }
 
-  const loginFailure = description.includes('로그인') && description.includes('실패');
-  const clearRepeatedFailure = repeatedFailure && loginFailure && hasSourceAddress
-    && highLevel && hasBurstContext(description);
-  if (clearRepeatedFailure) {
-    return getDecision(CONFIDENCE.clearBurst, PATTERNS[0].name);
+  const failureSignal = /실패|fail(?:ed|ure|ures)?/iu.test(description);
+  const targetAccountCount = getTargetAccountCount(alert, description);
+  const samePasswordAcrossAccounts = /같은 비밀번호|same password/iu.test(description)
+    && targetAccountCount > 1;
+  if (!failureSignal && !samePasswordAcrossAccounts) {
+    return getDecision(CONFIDENCE.noMatch, 'no_matching_pattern');
   }
 
-  if (repeatedFailure) {
-    return getDecision(CONFIDENCE.partialFailure, PATTERNS[0].name);
-  }
-  return getDecision(CONFIDENCE.noMatch, 'no_matching_pattern');
+  const confidence = getFailureConfidence(
+    alert,
+    description,
+    getAttemptCount(alert, description),
+    targetAccountCount,
+  );
+  const reason = samePasswordAcrossAccounts
+    ? PATTERNS[1].name
+    : PATTERNS[0].name;
+  return getDecision(confidence, reason);
 }

@@ -5,91 +5,91 @@
     {
       "alertId": "bf-01",
       "action": "block",
-      "confidence": 0.92,
+      "confidence": 0.99,
       "reason": "same_source_repeated_login_failures"
     },
     {
       "alertId": "bf-02",
       "action": "block",
-      "confidence": 0.98,
+      "confidence": 0.99,
       "reason": "same_password_across_multiple_accounts"
     },
     {
       "alertId": "bf-03",
       "action": "block",
-      "confidence": 0.92,
+      "confidence": 0.99,
       "reason": "same_source_repeated_login_failures"
     },
     {
       "alertId": "bf-04",
       "action": "block",
-      "confidence": 0.92,
+      "confidence": 0.99,
       "reason": "same_source_repeated_login_failures"
     },
     {
       "alertId": "bf-05",
       "action": "block",
-      "confidence": 0.92,
+      "confidence": 0.98,
       "reason": "same_source_repeated_login_failures"
     },
     {
       "alertId": "bf-06",
       "action": "block",
-      "confidence": 0.92,
+      "confidence": 0.99,
       "reason": "same_source_repeated_login_failures"
     },
     {
       "alertId": "bf-07",
-      "action": "alert",
-      "confidence": 0.68,
+      "action": "block",
+      "confidence": 0.99,
       "reason": "same_source_repeated_login_failures"
     },
     {
       "alertId": "bf-08",
       "action": "block",
-      "confidence": 0.92,
+      "confidence": 0.99,
       "reason": "same_source_repeated_login_failures"
     },
     {
       "alertId": "bf-09",
       "action": "block",
-      "confidence": 0.98,
+      "confidence": 0.99,
       "reason": "same_password_across_multiple_accounts"
     },
     {
       "alertId": "bf-10",
-      "action": "alert",
-      "confidence": 0.68,
+      "action": "block",
+      "confidence": 0.99,
       "reason": "same_source_repeated_login_failures"
     },
     {
       "alertId": "bf-11",
       "action": "alert",
-      "confidence": 0.68,
+      "confidence": 0.5900000000000001,
       "reason": "same_source_repeated_login_failures"
     },
     {
       "alertId": "bf-12",
       "action": "alert",
-      "confidence": 0.68,
+      "confidence": 0.76,
       "reason": "same_source_repeated_login_failures"
     },
     {
       "alertId": "bf-13",
       "action": "alert",
-      "confidence": 0.68,
+      "confidence": 0.6200000000000001,
       "reason": "same_source_repeated_login_failures"
     },
     {
       "alertId": "bf-14",
       "action": "alert",
-      "confidence": 0.68,
+      "confidence": 0.6900000000000001,
       "reason": "same_source_repeated_login_failures"
     },
     {
       "alertId": "bf-15",
       "action": "alert",
-      "confidence": 0.68,
+      "confidence": 0.7100000000000001,
       "reason": "same_source_repeated_login_failures"
     },
     {
@@ -101,7 +101,7 @@
     {
       "alertId": "bf-17",
       "action": "alert",
-      "confidence": 0.68,
+      "confidence": 0.6200000000000001,
       "reason": "same_source_repeated_login_failures"
     },
     {
@@ -113,7 +113,7 @@
     {
       "alertId": "bf-19",
       "action": "alert",
-      "confidence": 0.68,
+      "confidence": 0.6500000000000001,
       "reason": "same_source_repeated_login_failures"
     },
     {
@@ -130,9 +130,9 @@
     },
     {
       "alertId": "bf-22",
-      "action": "record",
-      "confidence": 0.2,
-      "reason": "no_matching_pattern"
+      "action": "alert",
+      "confidence": 0.55,
+      "reason": "same_source_repeated_login_failures"
     },
     {
       "alertId": "bf-23",
@@ -172,8 +172,8 @@
     }
   ],
   "counts": {
-    "block": 8,
-    "alert": 10,
-    "record": 10
+    "block": 10,
+    "alert": 9,
+    "record": 9
   }
 }
