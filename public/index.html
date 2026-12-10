@@ -37,17 +37,17 @@
         const item = document.createElement('li');
         item.textContent = '공개된 메모가 없습니다.';
         list.replaceChildren(item);
-        return;
+      } else {
+        list.replaceChildren(...data.notes.map(note => {
+          const item = document.createElement('li');
+          const title = document.createElement('strong');
+          const content = document.createElement('span');
+          title.textContent = note.title;
+          content.textContent = note.content;
+          item.append(title, content);
+          return item;
+        }));
       }
-      list.replaceChildren(...data.notes.map(note => {
-        const item = document.createElement('li');
-        const title = document.createElement('strong');
-        const content = document.createElement('span');
-        title.textContent = note.title;
-        content.textContent = note.content;
-        item.append(title, content);
-        return item;
-      }));
     } catch (error) {
       const item = document.createElement('li');
       item.textContent = error.message;
