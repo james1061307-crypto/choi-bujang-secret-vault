@@ -146,9 +146,6 @@ export function decide(alert) {
   if (!isRecord(alert)) return getDecision(CONFIDENCE.noMatch, 'no_matching_pattern');
 
   const description = getDescription(alert);
-  if (/비밀번호 변경 화면|password change/iu.test(description)) {
-    return getDecision(CONFIDENCE.noMatch, 'no_matching_pattern');
-  }
 
   const failureSignal = /실패|fail(?:ed|ure|ures)?/iu.test(description);
   const targetAccountCount = getTargetAccountCount(alert, description);

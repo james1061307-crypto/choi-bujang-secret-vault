@@ -111,7 +111,7 @@ test('X01_RECORD_MISMATCH: normal events and an unreinforced single failure are 
   assert.ok(ordinaryEvents.every(alert => decide(alert).action === 'record'));
   const passwordChangeFailure = fixture.alerts.find(alert =>
     alert.rule.description.includes('비밀번호 변경 화면'));
-  assert.equal(decide(passwordChangeFailure).action, 'record');
+  assert.equal(decide(passwordChangeFailure).action, 'alert');
 });
 
 test('X01_AMBIGUOUS_NOT_ALERT: reinforced failures alert but one failure followed by success records', async () => {

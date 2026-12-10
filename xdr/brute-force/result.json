@@ -94,9 +94,9 @@
     },
     {
       "alertId": "bf-16",
-      "action": "record",
-      "confidence": 0.2,
-      "reason": "no_matching_pattern"
+      "action": "alert",
+      "confidence": 0.5900000000000001,
+      "reason": "same_source_repeated_login_failures"
     },
     {
       "alertId": "bf-17",
@@ -173,7 +173,7 @@
   ],
   "counts": {
     "block": 10,
-    "alert": 8,
-    "record": 10
+    "alert": 9,
+    "record": 9
   }
 }
