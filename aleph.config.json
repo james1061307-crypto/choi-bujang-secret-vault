@@ -1,10 +1,18 @@
 {
-  "step": 2,
+  "step": 3,
   "repoUrl": "https://github.com/james1061307-crypto/choi-bujang-secret-vault",
   "publicAppUrl": "https://choi-bujang-secret-vault-nine-beryl.vercel.app",
   "judgeIssuer": "https://aleph-judge-production.up.railway.app/defense/judge",
-  "identityProvider": null,
-  "allowedRoutes": [],
+  "identityProvider": {
+    "issuer": "https://bdjcehbhptrbzefwgtrh.supabase.co/auth/v1",
+    "audience": "authenticated",
+    "jwksUrl": "https://bdjcehbhptrbzefwgtrh.supabase.co/auth/v1/.well-known/jwks.json"
+  },
+  "allowedRoutes": [
+    "/api/training-memos",
+    "/api/memos",
+    "/api/memos/:id"
+  ],
   "originalApiUrl": null,
   "restoreRoute": null
 }

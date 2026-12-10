@@ -22,34 +22,34 @@ function createResponse() {
   };
 }
 
-test('training memos route queries four rows and returns no server key', async () => {
+test('training memos route rejects missing and invalid authorization without memo data', async () => {
   const previousUrl = process.env.SUPABASE_URL;
   const previousKey = process.env.SUPABASE_SECRET_KEY;
   const previousFetch = globalThis.fetch;
-  const serverKey = 'test-only-secret';
-  let requestUrl;
+  let fetchCalled = false;
   try {
-    process.env.SUPABASE_URL = 'https://example.supabase.co';
-    process.env.SUPABASE_SECRET_KEY = serverKey;
-    globalThis.fetch = async (input) => {
-      requestUrl = new URL(String(input));
-      return new Response(JSON.stringify([
-        { title: '가상 메모', content: '가상 내용' },
-      ]), { status: 200, headers: { 'content-type': 'application/json' } });
+    process.env.SUPABASE_URL = 'https://bdjcehbhptrbzefwgtrh.supabase.co';
+    process.env.SUPABASE_SECRET_KEY = 'test-server-only-key';
+    globalThis.fetch = async () => {
+      fetchCalled = true;
+      throw new Error('Unexpected upstream request');
     };
 
-    const response = createResponse();
-    await handler({ method: 'GET' }, response);
+    const missingResponse = createResponse();
+    await handler({ method: 'GET', headers: {} }, missingResponse);
+    assert.equal(missingResponse.statusCode, 401);
+    assert.deepEqual(missingResponse.body, { error: 'UNAUTHORIZED' });
 
-    assert.equal(response.statusCode, 200);
-    assert.equal(response.headers.get('cache-control'), 'no-store');
-    assert.equal(requestUrl.pathname, '/rest/v1/training_memos');
-    assert.equal(requestUrl.searchParams.get('select'), 'title,content');
-    assert.equal(requestUrl.searchParams.get('owner_id'), 'is.null');
-    assert.equal(requestUrl.searchParams.get('order'), 'created_at.asc');
-    assert.equal(requestUrl.searchParams.get('limit'), '4');
-    assert.deepEqual(response.body.notes, [{ title: '가상 메모', content: '가상 내용' }]);
-    assert.equal(JSON.stringify(response.body).includes(serverKey), false);
+    const invalidResponse = createResponse();
+    await handler({
+      method: 'GET',
+      headers: { authorization: 'Bearer malformed' },
+      body: { userId: 'untrusted-user', role: 'authenticated' },
+    }, invalidResponse);
+    assert.equal(invalidResponse.statusCode, 401);
+    assert.deepEqual(invalidResponse.body, { error: 'UNAUTHORIZED' });
+    assert.equal(Object.hasOwn(invalidResponse.body, 'notes'), false);
+    assert.equal(fetchCalled, false);
   } finally {
     globalThis.fetch = previousFetch;
     if (previousUrl === undefined) delete process.env.SUPABASE_URL;
@@ -59,7 +59,7 @@ test('training memos route queries four rows and returns no server key', async (
   }
 });
 
-test('training memos route rejects other methods and missing server configuration', async () => {
+test('training memos route rejects other methods and reports missing server configuration', async () => {
   const previousUrl = process.env.SUPABASE_URL;
   const previousKey = process.env.SUPABASE_SECRET_KEY;
   try {
@@ -72,7 +72,7 @@ test('training memos route rejects other methods and missing server configuratio
     assert.equal(methodResponse.headers.get('allow'), 'GET');
 
     const configResponse = createResponse();
-    await handler({ method: 'GET' }, configResponse);
+    await handler({ method: 'GET', headers: { authorization: 'Bearer malformed' } }, configResponse);
     assert.equal(configResponse.statusCode, 500);
     assert.deepEqual(configResponse.body, { error: 'SERVER_CONFIGURATION_ERROR' });
   } finally {

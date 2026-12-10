@@ -81,6 +81,32 @@ test('stage-two attack checks record GET and rejected POST responses only', asyn
       publicAppUrl: 'https://student-defense.vercel.app',
     });
 
+    test('stage-three attack check records anonymous API response without credentials', async () => {
+      const originalFetch = globalThis.fetch;
+      let requestUrl;
+      let requestOptions;
+      try {
+        globalThis.fetch = async (url, init) => {
+          requestUrl = String(url);
+          requestOptions = init;
+          return new Response(JSON.stringify({ error: 'UNAUTHORIZED' }), { status: 401 });
+        };
+        const [result] = await runAttackChecks({
+          step: 3,
+          publicAppUrl: 'https://student-defense.vercel.app',
+        });
+        assert.equal(requestUrl, 'https://student-defense.vercel.app/api/training-memos');
+        assert.equal(requestOptions.headers, undefined);
+        assert.deepEqual(result, {
+          attackId: 'anonymous_memo_read',
+          expected: 'HTTP 401, 메모 데이터 없음',
+          observed: 'HTTP 401',
+        });
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+
     assert.deepEqual(requests, [
       { url: 'https://student-defense.vercel.app/api/training-memos', method: 'GET' },
       { url: 'https://student-defense.vercel.app/api/training-memos', method: 'POST' },

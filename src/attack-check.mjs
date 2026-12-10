@@ -11,6 +11,24 @@ export async function runAttackChecks(config) {
       || app.pathname !== '/' || app.hostname.endsWith('.example')) {
     throw new Error('aleph.config.json의 실제 배포 주소를 먼저 넣어 주세요.');
   }
+  if (config.step === 3) {
+    const response = await fetch(new URL('/api/training-memos', app), {
+      redirect: 'error', signal: AbortSignal.timeout(10000),
+    });
+    let result = `HTTP ${response.status}`;
+    if (response.ok) {
+      try {
+        const data = await response.json();
+        result += Array.isArray(data?.notes)
+          ? `, 메모 ${data.notes.length}건`
+          : ', 자료 형식 확인 불가';
+      } catch {
+        result += ', JSON 응답 아님';
+      }
+    }
+    return [{ attackId: 'anonymous_memo_read', expected: 'HTTP 401, 메모 데이터 없음',
+      observed: result }];
+  }
   if (config.step === 2) {
     const endpoint = new URL('/api/training-memos', app);
     const options = { redirect: 'error', signal: AbortSignal.timeout(10000) };

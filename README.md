@@ -1,6 +1,6 @@
 # BYTE BACK 방어전 시작 틀 R5
 
-이 저장소는 GitHub 저장소와 Vercel 배포를 이용하는 BYTE BACK 방어전 자료실입니다. 2단계 화면은 Vercel 서버 함수로 Supabase의 가상 메모 네 건을 읽습니다. 실제 학생 자료, 토큰, 비밀키를 넣지 마세요.
+이 저장소는 GitHub 저장소와 Vercel 배포를 이용하는 BYTE BACK 방어전 자료실입니다. 이메일·비밀번호 로그인과 로그아웃은 Supabase Auth 공식 SDK로 처리하고, 자료 API는 `src/verify-login.mjs`로 요청의 Supabase access token을 검증합니다. 로그인하지 않았거나 검증에 실패하면 메모를 반환하지 않습니다. 실제 학생 자료, 토큰, 비밀키를 넣지 마세요.
 
 ## 학생이 하는 일: 세 걸음
 
@@ -10,9 +10,11 @@
 
 배포가 끝나면 `/`에서 자료실 화면을 볼 수 있습니다. 화면은 `/api/training-memos`를 호출하며, 이 함수는 서버 환경변수 `SUPABASE_URL`과 `SUPABASE_SECRET_KEY`로 `training_memos`를 조회합니다. 두 값은 Vercel 프로젝트의 환경변수 설정에 서버 전용으로 입력하고, 브라우저 코드·응답·로그·Git에 넣지 마세요. 실제 키를 코드에 입력할 필요는 없습니다.
 
-함수 주소 자체는 공개되어 있어 누구나 직접 호출할 수 있습니다. 현재는 가상 학습 메모 전용이며, 실제 개인정보나 비밀 자료로 바꾸기 전에 인증·사용자별 접근 통제를 추가해야 합니다.
+함수 주소 자체는 공개되어 있어 누구나 직접 호출할 수 있지만, Supabase Auth access token 검증에 성공한 사용자에게만 네 건의 공유 학습 메모를 반환합니다. 브라우저에서 보낸 userId나 role은 권한 판단에 사용하지 않습니다. 개인 메모 API도 같은 검증으로 서버가 확인한 사용자 ID를 사용하며, 목록·단건 조회·수정·삭제는 `owner_id`까지 조건에 포함합니다. 다른 사용자의 메모는 찾을 수 없는 응답(404)으로 처리합니다.
 
-`supabase/migrations/20261207173824_create_training_memos.sql`은 스키마와 권한만 설정합니다. RLS가 켜지고 `anon`·`authenticated`에는 권한이 없으며, 서버 함수가 사용하는 `service_role`에는 SELECT 권한을 부여합니다. 가상 메모 시드 원문은 로컬 전용 `supabase/seed.local.sql`에 분리되어 `.gitignore` 대상이므로 공개 저장소에 추가하지 마세요. Supabase에 이미 네 건이 들어 있다면 시드 파일을 다시 실행하지 않아도 됩니다.
+개인 메모는 `/api/memos`에서 GET(목록)·POST(추가), `/api/memos/:id`에서 GET(단건)·PUT(수정)·DELETE(삭제)로 처리합니다. POST 본문은 `{ "id": "UUID(선택)", "title": "...", "body": "..." }`이며 id를 생략하면 서버가 UUID를 만들어 `{ "id": "..." }`를 반환합니다. 단건 GET은 `{ "id", "title", "body" }`를 반환하고, 삭제 뒤 같은 경로의 GET은 404입니다. `owner_id`는 요청 본문에서 받지 않고 검증된 로그인 사용자 ID로 서버가 설정합니다.
+
+`supabase/migrations/20261207173824_create_training_memos.sql`은 스키마와 권한만 설정합니다. RLS가 켜지고 `anon`·`authenticated`에는 권한이 없으며, 서버 함수가 사용하는 `service_role`에는 SELECT·INSERT·UPDATE·DELETE 권한을 부여합니다. 가상 메모 시드 원문은 로컬 전용 `supabase/seed.local.sql`에 분리되어 `.gitignore` 대상이므로 공개 저장소에 추가하지 마세요. Supabase에 이미 네 건이 들어 있다면 시드 파일을 다시 실행하지 않아도 됩니다.
 
 ## 현재 배포와 GitHub 최신 파일에서 가상 문장 확인하기
 
@@ -27,9 +29,9 @@
 
 `vercel.json`은 정적 결과물 `public`을 배포합니다. 빌드 명령 `npm run build`는 Vercel이 제공하는 GitHub 저장소 소유자·이름, 커밋 SHA, 배포 URL을 검증하고 `public/aleph.json`을 생성합니다. 2단계 이후에는 오래된 `public/data.json`을 제거하며 새로 복사하지 않습니다. `/data.json`은 정적 경로로 제공되지 않아야 하며, `aleph.json`은 표시값 없이 계속 생성합니다. 배포 식별 값이 없으면 빌드가 실패하므로, 성공한 것처럼 빈 주소를 내보내지 않습니다. `aleph.json`의 내용만으로 저장소 소유권이나 방어 성공을 인정하지 않습니다. 심판이 공개 저장소의 실제 커밋과 배포된 자료를 따로 대조해야 합니다.
 
-`aleph.config.json`의 `repoUrl`과 `publicAppUrl`은 이전 제출 묶음 방식의 자리표시자입니다. 1단계에서는 학생이 편집하지 않습니다. 2단계 이후 코딩 도구가 필요한 설정과 보호 기능을 단계별로 작성합니다. `npm run bundle`과 `bundle-notes.json`도 1단계의 세 걸음에는 포함되지 않습니다.
+`aleph.config.json`은 3단계이며 Supabase Auth의 issuer, audience, JWKS URL과 인증 대상 API 경로(`/api/training-memos`, `/api/memos`, `/api/memos/:id`)를 기록합니다. `judgeIssuer`는 운영 측에서 제공하는 값이므로 변경하지 않습니다.
 
-로컬에서 화면만 확인할 때는 `npm run build -- --local`을 사용합니다. 로컬 실행은 Vercel 배포나 심판 접수를 증명하지 않습니다. `src/attack-check.mjs`의 1단계 점검은 과거 공개 메모를 찾는 동작이며, 학습 테이블의 권한 설정이나 운영 접속을 확인하지 않습니다.
+정적 화면만 빌드할 때는 `npm run build -- --local`을 사용합니다. 로컬에서 서버 함수를 함께 시험하려면 Vercel Functions를 실행하는 개발 환경을 사용하고, `SUPABASE_URL`과 `SUPABASE_SECRET_KEY`를 서버 환경에 설정합니다. `src/attack-check.mjs`는 단계별로 실제 보낸 요청의 응답만 기록하며 심판 판정이 아닙니다.
 
 ## 다음 단계의 코딩 도구에 전달할 규칙
 

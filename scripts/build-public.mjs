@@ -1,5 +1,6 @@
 import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { build } from 'esbuild';
 import { deploymentIdentity } from './deployment-identity.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -21,6 +22,14 @@ if (config.step === 1) {
   await rm(output, { force: true });
   console.log(`${config.step}단계에서는 public/data.json을 제거하고 복사하지 않습니다.`);
 }
+await build({
+  entryPoints: [resolve(root, 'src', 'auth-ui.mjs')],
+  outfile: resolve(root, 'public', 'auth.js'),
+  bundle: true,
+  format: 'esm',
+  platform: 'browser',
+  target: 'es2022',
+});
 if (!process.argv.includes('--local')) {
   const identity = deploymentIdentity(process.env, config);
   await writeFile(resolve(root, 'public', 'aleph.json'),
