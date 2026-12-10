@@ -27,6 +27,12 @@ if (config.step === 1) {
 await mkdir(resolve(root, 'public', 'xdr', 'brute-force'), { recursive: true });
 await copyFile(xdrResultSource, publicXdrResult);
 console.log('XDR 제출 결과를 public/xdr/brute-force/result.json에 복사했습니다.');
+await mkdir(resolve(root, 'public', 'xdr', 'web-injection'), { recursive: true });
+await copyFile(
+  resolve(root, 'xdr', 'web-injection', 'result.json'),
+  resolve(root, 'public', 'xdr', 'web-injection', 'result.json')
+);
+console.log('XDR 제출 결과를 public/xdr/web-injection/result.json에 복사했습니다.');
 await build({
   entryPoints: [resolve(root, 'src', 'auth-ui.mjs')],
   outfile: resolve(root, 'public', 'auth.js'),
