@@ -29,6 +29,7 @@ test('build identity uses Vercel Git and deployment metadata', () => {
   });
   assert.throws(() => deploymentIdentity({ ...env, VERCEL_GIT_PROVIDER: undefined }, config));
   assert.throws(() => deploymentIdentity({ ...env, VERCEL_GIT_COMMIT_SHA: 'short' }, config));
+  assert.equal(deploymentIdentity(env, { ...config, step: 2 }).step, 2);
 });
 
 test('first attack check reads public data.json without credentials', async () => {
@@ -51,6 +52,42 @@ test('first attack check reads public data.json without credentials', async () =
     globalThis.fetch = async () => new Response('<html>not the data</html>', { status: 200 });
     const [failed] = await runAttackChecks(config);
     assert.match(failed.observed, /보이지 않음/u);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('stage-two attack checks record GET and rejected POST responses only', async () => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  try {
+    globalThis.fetch = async (url, init) => {
+      requests.push({ url: String(url), method: init.method });
+      if (init.method === 'GET') {
+        return new Response(JSON.stringify({ notes: [
+          { title: '가상', content: '비공개 테스트 본문' },
+          { title: '가상', content: '비공개 테스트 본문' },
+          { title: '가상', content: '비공개 테스트 본문' },
+          { title: '가상', content: '비공개 테스트 본문' },
+        ] }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ error: 'METHOD_NOT_ALLOWED' }), { status: 405 });
+    };
+
+    const checks = await runAttackChecks({
+      step: 2,
+      publicAppUrl: 'https://student-defense.vercel.app',
+    });
+
+    assert.deepEqual(requests, [
+      { url: 'https://student-defense.vercel.app/api/training-memos', method: 'GET' },
+      { url: 'https://student-defense.vercel.app/api/training-memos', method: 'POST' },
+    ]);
+    assert.deepEqual(checks.map(({ expected, observed }) => ({ expected, observed })), [
+      { expected: 'HTTP 200, 가상 메모 4건', observed: 'HTTP 200, 메모 4건' },
+      { expected: 'HTTP 405', observed: 'HTTP 405' },
+    ]);
+    assert.equal(JSON.stringify(checks).includes('비공개 테스트 본문'), false);
   } finally {
     globalThis.fetch = originalFetch;
   }

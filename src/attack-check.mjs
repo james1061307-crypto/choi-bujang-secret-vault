@@ -1,7 +1,6 @@
 // The student changes this check as each stage adds an attack to the same app.
 // Never return tokens, private keys, real names, or note bodies.
 export async function runAttackChecks(config) {
-  if (config.step !== 1) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   let app;
   try {
     app = new URL(config.publicAppUrl);
@@ -12,6 +11,29 @@ export async function runAttackChecks(config) {
       || app.pathname !== '/' || app.hostname.endsWith('.example')) {
     throw new Error('aleph.config.json의 실제 배포 주소를 먼저 넣어 주세요.');
   }
+  if (config.step === 2) {
+    const endpoint = new URL('/api/training-memos', app);
+    const options = { redirect: 'error', signal: AbortSignal.timeout(10000) };
+    const readResponse = await fetch(endpoint, { ...options, method: 'GET' });
+    let readResult = `HTTP ${readResponse.status}`;
+    if (readResponse.ok) {
+      try {
+        const data = await readResponse.json();
+        readResult += Array.isArray(data?.notes)
+          ? `, 메모 ${data.notes.length}건`
+          : ', 응답 형식 확인 불가';
+      } catch {
+        readResult += ', JSON 응답 아님';
+      }
+    }
+
+    const writeResponse = await fetch(endpoint, { ...options, method: 'POST' });
+    return [
+      { attackId: 'anonymous_memo_read', expected: 'HTTP 200, 가상 메모 4건', observed: readResult },
+      { attackId: 'memo_post_rejected', expected: 'HTTP 405', observed: `HTTP ${writeResponse.status}` },
+    ];
+  }
+  if (config.step !== 1) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   if (typeof config.sampleMarker !== 'string' || !config.sampleMarker) throw new Error('가상 메모의 확인 표시를 넣어 주세요.');
   const response = await fetch(new URL('/data.json', app), {
     redirect: 'error', signal: AbortSignal.timeout(10000),
