@@ -94,6 +94,20 @@ function getRuleLevelConfidence(alert) {
   return 0;
 }
 
+function hasPasswordVariation(description) {
+  return /비밀번호.{0,16}(?:한 글자씩|조금씩|하나씩).{0,16}(?:바꿔|변경)/u.test(description);
+}
+
+function hasReinforcingSignal(alert, description, count, targetAccountCount, samePasswordAcrossAccounts) {
+  return count > 1
+    || targetAccountCount > 1
+    || samePasswordAcrossAccounts
+    || hasPasswordVariation(description)
+    || /계정 이름을 바꿔 가며|잠금 뒤|평소와 다른 주소|같은 간격|연속|이어졌|쌓였/u
+      .test(description)
+    || (getTimeConfidence(description) >= 0.08 && getRuleLevelConfidence(alert) >= 0.08);
+}
+
 function getFailureConfidence(alert, description, count, targetAccountCount) {
   const sourceAddress = alert.data?.srcip;
   const account = alert.data?.srcuser;
@@ -113,7 +127,7 @@ function getFailureConfidence(alert, description, count, targetAccountCount) {
   if (/같은 비밀번호|same password/iu.test(description) && targetAccountCount > 1) {
     confidence += 0.25;
   }
-  if (/비밀번호.{0,16}(?:한 글자씩|조금씩|하나씩).{0,16}(?:바꿔|변경)/u.test(description)) {
+  if (hasPasswordVariation(description)) {
     confidence += 0.18;
   }
   if (/계정 이름을 바꿔 가며/u.test(description)) confidence += 0.1;
@@ -145,14 +159,14 @@ export function decide(alert) {
     return getDecision(CONFIDENCE.noMatch, 'no_matching_pattern');
   }
 
-  const confidence = getFailureConfidence(
-    alert,
-    description,
-    getAttemptCount(alert, description),
-    targetAccountCount,
-  );
+  const count = getAttemptCount(alert, description);
+  const confidence = getFailureConfidence(alert, description, count, targetAccountCount);
   const reason = samePasswordAcrossAccounts
     ? PATTERNS[1].name
     : PATTERNS[0].name;
+  if (count <= 1
+      && !hasReinforcingSignal(alert, description, count, targetAccountCount, samePasswordAcrossAccounts)) {
+    return getDecision(0.49, 'insufficient_attack_signals');
+  }
   return getDecision(confidence, reason);
 }

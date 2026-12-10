@@ -90,7 +90,7 @@ test('normal events are recorded and all fixture alerts receive valid decisions'
   assert.equal(decide(passwordChangeFailure).action, 'record');
 });
 
-test('password variation attacks block without login wording and a single failed attempt stays an alert', async () => {
+test('password variation attacks block while uncorroborated single failures are recorded', async () => {
   const fixture = JSON.parse(await readFile(join(root, 'xdr', 'fixtures', 'brute-force.json'), 'utf8'));
   const passwordVariation = fixture.alerts.find(alert =>
     alert.rule.description.includes('한 글자씩 바꿔'));
@@ -103,9 +103,17 @@ test('password variation attacks block without login wording and a single failed
   assert.ok(decide(passwordVariation).confidence >= 0.85);
 
   assert.ok(singleFailureThenSuccess);
-  assert.equal(decide(singleFailureThenSuccess).action, 'alert');
-  assert.ok(decide(singleFailureThenSuccess).confidence >= 0.5
-    && decide(singleFailureThenSuccess).confidence < 0.85);
+  assert.equal(decide(singleFailureThenSuccess).action, 'record');
+  assert.ok(decide(singleFailureThenSuccess).confidence < 0.5);
+
+  const unusualSourceFailure = decide(createAlert({
+    level: 5,
+    description: '평소와 다른 주소에서 로그인 실패가 1건입니다.',
+    count: 1,
+  }));
+  assert.equal(unusualSourceFailure.action, 'alert');
+  assert.ok(unusualSourceFailure.confidence >= 0.5
+    && unusualSourceFailure.confidence < 0.85);
 });
 
 test('decider remains a standalone single-file implementation', async () => {
