@@ -52,4 +52,6 @@ node scripts/xdr-run.mjs brute-force
 
 `node xdr/brute-force/respond.mjs` 는 가상 무차별 대입 경보를 판정해 `block` 결과만 15분 뒤 만료되는 출발 IP 차단 후보로 만들고, 모든 경보의 최소 응답 정보를 `xdr/alerts.log` 에 JSON Lines 로 덧붙입니다. 후보에는 증거 경보 ID가 포함되며 계정·설명은 기록하지 않습니다. 이 자료실에는 후보를 실제 ZTNA 거부 규칙에 등록하는 연결 지점이 없으므로 후보와 로그 모두 `unconnected` 상태입니다. 기존 `src/decider.mjs` 와 그 공개 계약은 변경하지 않습니다.
 
+배포 제출용 `xdr/brute-force/result.json` 은 빌드 때 `public/xdr/brute-force/result.json` 으로 복사되어 `https://<배포주소>/xdr/brute-force/result.json` 에서 공개됩니다. 저장소는 비공개로 유지하며, 이 결과 파일만 정적 공개 경로에 포함합니다.
+
 인터넷을 끈 상태에서 `npm run xdr:run -- <moduleKey>` 를 돌려도 같은 결과가 나오면 심판에서도 같은 결과가 나옵니다.

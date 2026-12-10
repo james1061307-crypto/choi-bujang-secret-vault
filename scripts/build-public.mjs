@@ -6,6 +6,8 @@ import { deploymentIdentity } from './deployment-identity.mjs';
 const root = resolve(import.meta.dirname, '..');
 const source = resolve(root, 'data.json');
 const output = resolve(root, 'public', 'data.json');
+const xdrResultSource = resolve(root, 'xdr', 'brute-force', 'result.json');
+const publicXdrResult = resolve(root, 'public', 'xdr', 'brute-force', 'result.json');
 const config = JSON.parse(await readFile(resolve(root, 'aleph.config.json'), 'utf8'));
 if (!Number.isInteger(config.step) || config.step < 1 || config.step > 12) {
   throw new Error('aleph.config.json의 step을 확인하세요. 1~12 사이의 정수여야 합니다.');
@@ -22,6 +24,9 @@ if (config.step === 1) {
   await rm(output, { force: true });
   console.log(`${config.step}단계에서는 public/data.json을 제거하고 복사하지 않습니다.`);
 }
+await mkdir(resolve(root, 'public', 'xdr', 'brute-force'), { recursive: true });
+await copyFile(xdrResultSource, publicXdrResult);
+console.log('XDR 제출 결과를 public/xdr/brute-force/result.json에 복사했습니다.');
 await build({
   entryPoints: [resolve(root, 'src', 'auth-ui.mjs')],
   outfile: resolve(root, 'public', 'auth.js'),
