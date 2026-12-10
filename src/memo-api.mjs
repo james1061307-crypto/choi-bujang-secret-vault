@@ -19,6 +19,7 @@ function send(response, status, body) {
 
 function validMemo(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)
+      || Object.hasOwn(input, 'owner_id')
       || (input.id !== undefined && (typeof input.id !== 'string' || !UUID.test(input.id)))
       || typeof input.title !== 'string' || !input.title.trim()
       || input.title.length > 200
@@ -174,7 +175,11 @@ export function createMemoHandlers({
       try {
         const { data, error } = await context.supabase
           .from('training_memos')
-          .update({ title: memo.title, content: memo.body })
+          .update({
+            owner_id: context.userId,
+            title: memo.title,
+            content: memo.body,
+          })
           .eq('id', id)
           .eq('owner_id', context.userId)
           .select('id, title, content')

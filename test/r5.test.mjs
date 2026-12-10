@@ -107,6 +107,43 @@ test('stage-two attack checks record GET and rejected POST responses only', asyn
       }
     });
 
+    test('stage-four attack checks record anonymous and invalid-token API responses only', async () => {
+      const originalFetch = globalThis.fetch;
+      const requests = [];
+      try {
+        globalThis.fetch = async (url, init) => {
+          requests.push({
+            url: String(url),
+            method: init.method,
+            headers: init.headers,
+          });
+          return new Response(JSON.stringify({ error: 'UNAUTHORIZED' }), { status: 401 });
+        };
+
+        const checks = await runAttackChecks({
+          step: 4,
+          publicAppUrl: 'https://student-defense.vercel.app',
+        });
+
+        assert.deepEqual(requests.map(({ url, method }) => ({ url, method })), [
+          { url: 'https://student-defense.vercel.app/api/training-memos', method: 'GET' },
+          { url: 'https://student-defense.vercel.app/api/memos', method: 'GET' },
+          { url: 'https://student-defense.vercel.app/api/memos', method: 'GET' },
+          { url: 'https://student-defense.vercel.app/api/memos', method: 'POST' },
+          { url: 'https://student-defense.vercel.app/api/memos/11111111-1111-4111-8111-111111111111', method: 'GET' },
+          { url: 'https://student-defense.vercel.app/api/memos/11111111-1111-4111-8111-111111111111', method: 'PUT' },
+          { url: 'https://student-defense.vercel.app/api/memos/11111111-1111-4111-8111-111111111111', method: 'DELETE' },
+        ]);
+        assert.deepEqual(requests[2].headers, { Authorization: 'Bearer invalid' });
+        assert.equal(checks.length, requests.length);
+        assert.ok(checks.every(check => check.expected === 'HTTP 401, 메모 데이터 없음'
+          && check.observed === 'HTTP 401'));
+        assert.equal(JSON.stringify(checks).includes('UNAUTHORIZED'), false);
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+
     assert.deepEqual(requests, [
       { url: 'https://student-defense.vercel.app/api/training-memos', method: 'GET' },
       { url: 'https://student-defense.vercel.app/api/training-memos', method: 'POST' },

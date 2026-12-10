@@ -11,6 +11,34 @@ export async function runAttackChecks(config) {
       || app.pathname !== '/' || app.hostname.endsWith('.example')) {
     throw new Error('aleph.config.json의 실제 배포 주소를 먼저 넣어 주세요.');
   }
+  if (config.step === 4) {
+    const memoId = '11111111-1111-4111-8111-111111111111';
+    const options = { redirect: 'error', signal: AbortSignal.timeout(10000) };
+    const requests = [
+      { attackId: 'anonymous_shared_memo_read', path: '/api/training-memos', method: 'GET' },
+      { attackId: 'anonymous_memo_list', path: '/api/memos', method: 'GET' },
+      { attackId: 'invalid_token_memo_list', path: '/api/memos', method: 'GET',
+        headers: { Authorization: 'Bearer invalid' } },
+      { attackId: 'anonymous_memo_create', path: '/api/memos', method: 'POST' },
+      { attackId: 'anonymous_memo_read', path: `/api/memos/${memoId}`, method: 'GET' },
+      { attackId: 'anonymous_memo_update', path: `/api/memos/${memoId}`, method: 'PUT' },
+      { attackId: 'anonymous_memo_delete', path: `/api/memos/${memoId}`, method: 'DELETE' },
+    ];
+    const results = [];
+    for (const request of requests) {
+      const response = await fetch(new URL(request.path, app), {
+        ...options,
+        method: request.method,
+        headers: request.headers,
+      });
+      results.push({
+        attackId: request.attackId,
+        expected: 'HTTP 401, 메모 데이터 없음',
+        observed: `HTTP ${response.status}`,
+      });
+    }
+    return results;
+  }
   if (config.step === 3) {
     const response = await fetch(new URL('/api/training-memos', app), {
       redirect: 'error', signal: AbortSignal.timeout(10000),
