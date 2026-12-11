@@ -47,6 +47,10 @@ function createStore(initialRows = []) {
           filters.push([field, value]);
           return this;
         },
+        is(field, value) {
+          filters.push([field, value]);
+          return this;
+        },
         order() {
           return this;
         },
@@ -148,7 +152,12 @@ function createHandlers(store) {
 
 test('stage-five allowed routes declare the actual methods and paths', () => {
   assert.ok(Number.isInteger(config.step) && config.step >= 5 && config.step <= 12);
-  assert.deepEqual(config.allowedRoutes, [
+  assert.deepEqual(config.allowedRoutes, config.step >= 8 ? [
+    'GET /api/training-memos',
+    'GET /api/memos/:id',
+    'PUT /api/memos/:id',
+    'DELETE /api/memos/:id',
+  ] : [
     'GET /api/training-memos',
     'GET /api/memos',
     'POST /api/memos',
@@ -317,4 +326,151 @@ test('B keeps full CRUD on B-owned memos only', () => withServerConfig(async () 
   const missing = await invoke(handlers.item, request('GET', 'B', { query: { id: createdMemoId } }));
   assert.equal(missing.statusCode, 404);
   assert.deepEqual(missing.body, { error: 'NOT_FOUND' });
+}));
+
+
+test('stage-eight instructor authorization', () => withServerConfig(async () => {
+  const previous = process.env.INSTRUCTOR_USER_IDS;
+
+  const store = createStore([
+    {
+      id: MEMO_A,
+      owner_id: USER_A,
+      title: 'Personal A',
+      content: 'Private A'
+    },
+    {
+      id: MEMO_B,
+      owner_id: USER_B,
+      title: 'Personal B',
+      content: 'Private B'
+    },
+    {
+      id: SHARED_ID,
+      owner_id: null,
+      title: 'Class notice',
+      content: 'Original notice'
+    }
+  ]);
+
+  const handlers = createHandlers(store);
+
+  const body = {
+    title: 'Updated notice',
+    body: 'Updated content'
+  };
+
+  const update = (user, id, input = body) =>
+    invoke(handlers.noticeAdmin, request('PUT', user, {
+      query: { id },
+      body: input
+    }));
+
+  try {
+    delete process.env.INSTRUCTOR_USER_IDS;
+
+    const noConfig = await update('A', SHARED_ID);
+    assert.equal(noConfig.statusCode, 403);
+
+    process.env.INSTRUCTOR_USER_IDS = USER_A;
+
+    const anonymous = await update(null, SHARED_ID);
+    assert.equal(anonymous.statusCode, 401);
+
+    const student = await update('B', SHARED_ID);
+    assert.equal(student.statusCode, 403);
+
+    const forgedRole = await invoke(
+      handlers.noticeAdmin,
+      request('PUT', 'B', {
+        query: { id: SHARED_ID, role: 'instructor' },
+        headers: {
+          authorization: 'Bearer test-B',
+          'x-role': 'instructor'
+        },
+        body: {
+          ...body,
+          role: 'instructor'
+        }
+      })
+    );
+
+    assert.equal(forgedRole.statusCode, 403);
+
+    assert.equal(
+      store.rows.find(row => row.id === SHARED_ID).title,
+      'Class notice'
+    );
+
+    const instructor = await update('A', SHARED_ID);
+    assert.equal(instructor.statusCode, 200);
+
+    assert.equal(
+      store.rows.find(row => row.id === SHARED_ID).title,
+      'Updated notice'
+    );
+
+    const privateMemo = await update('A', MEMO_B);
+    assert.equal(privateMemo.statusCode, 404);
+
+    assert.equal(
+      store.rows.find(row => row.id === MEMO_B).title,
+      'Personal B'
+    );
+
+    process.env.INSTRUCTOR_USER_IDS = 'invalid-id';
+
+    const badConfig = await update('A', SHARED_ID);
+    assert.equal(badConfig.statusCode, 403);
+
+  } finally {
+    if (previous === undefined) {
+      delete process.env.INSTRUCTOR_USER_IDS;
+    } else {
+      process.env.INSTRUCTOR_USER_IDS = previous;
+    }
+  }
+}));
+
+test('stage-eight memo scope cannot be changed by client input', () => withServerConfig(async () => {
+  const store = createStore([
+    { id: MEMO_A, owner_id: USER_A, title: 'A', content: 'A' },
+    { id: MEMO_B, owner_id: USER_B, title: 'B', content: 'B' },
+    { id: SHARED_ID, owner_id: null, title: 'Notice', content: 'Notice' }
+  ]);
+
+  const handlers = createHandlers(store);
+
+  const list = await invoke(
+    handlers.collection,
+    request('GET', 'A', {
+      query: { owner_id: USER_B, role: 'instructor' }
+    })
+  );
+
+  assert.equal(list.statusCode, 200);
+  assert.deepEqual(list.body.map(row => row.id), [MEMO_A]);
+
+  for (const id of [MEMO_B, SHARED_ID]) {
+    for (const method of ['GET', 'PUT', 'DELETE']) {
+      const result = await invoke(
+        handlers.item,
+        request(method, 'A', {
+          query: { id, owner_id: USER_A },
+          body: {
+            title: 'Changed',
+            body: 'Changed',
+            role: 'instructor'
+          }
+        })
+      );
+
+      assert.equal(result.statusCode, 404);
+      assert.deepEqual(result.body, { error: 'NOT_FOUND' });
+    }
+  }
+
+  assert.equal(store.rows.length, 3);
+  assert.equal(store.rows.find(row => row.id === MEMO_B).title, 'B');
+  assert.equal(store.rows.find(row => row.id === SHARED_ID).title, 'Notice');
 }));

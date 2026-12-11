@@ -12,6 +12,7 @@ function getLoginVerifier(supabaseSecretKey) {
 }
 
 export default async function handler(request, response) {
+  response.setHeader('X-Resource-Id', 'class.notice');
   response.setHeader('Cache-Control', 'no-store');
 
   if (request.method !== 'GET') {

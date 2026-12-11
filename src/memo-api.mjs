@@ -17,6 +17,30 @@ function send(response, status, body) {
   return response.status(status).json(body);
 }
 
+
+function isInstructor(userId) {
+  const configured = process.env.INSTRUCTOR_USER_IDS;
+
+  if (typeof configured !== 'string' || !configured.trim()) {
+    return false;
+  }
+
+  const ids = configured.split(',').map(id => id.trim());
+
+  if (!ids.every(id => UUID.test(id))) {
+    return false;
+  }
+
+  return ids.some(id =>
+    id.toLowerCase() === userId.toLowerCase()
+  );
+}
+
+function denyResource(response, status, reason) {
+  console.warn('[resource-access] ' + reason);
+  return send(response, status, { error: reason });
+}
+
 function validMemo(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)
       || Object.hasOwn(input, 'owner_id')
@@ -92,6 +116,7 @@ export function createMemoHandlers({
   }
 
   async function collection(request, response) {
+    response.setHeader('X-Resource-Id', 'memo.collection');
     response.setHeader('Cache-Control', 'no-store');
     if (!['GET', 'POST'].includes(request.method)) {
       response.setHeader('Allow', 'GET, POST');
@@ -140,6 +165,7 @@ export function createMemoHandlers({
   }
 
   async function item(request, response) {
+    response.setHeader('X-Resource-Id', 'memo.item');
     response.setHeader('Cache-Control', 'no-store');
     if (!['GET', 'PUT', 'DELETE'].includes(request.method)) {
       response.setHeader('Allow', 'GET, PUT, DELETE');
@@ -162,7 +188,7 @@ export function createMemoHandlers({
           .eq('owner_id', context.userId)
           .maybeSingle();
         if (error) return send(response, 502, { error: 'MEMOS_UNAVAILABLE' });
-        if (!data) return send(response, 404, { error: 'NOT_FOUND' });
+        if (!data) return denyResource(response, 404, 'NOT_FOUND');
         return send(response, 200, apiMemo(data));
       } catch {
         return send(response, 502, { error: 'MEMOS_UNAVAILABLE' });
@@ -185,7 +211,7 @@ export function createMemoHandlers({
           .select('id, title, content')
           .maybeSingle();
         if (error) return send(response, 502, { error: 'MEMO_UPDATE_FAILED' });
-        if (!data) return send(response, 404, { error: 'NOT_FOUND' });
+        if (!data) return denyResource(response, 404, 'NOT_FOUND');
         return send(response, 200, apiMemo(data));
       } catch {
         return send(response, 502, { error: 'MEMO_UPDATE_FAILED' });
@@ -201,16 +227,88 @@ export function createMemoHandlers({
         .select('id')
         .maybeSingle();
       if (error) return send(response, 502, { error: 'MEMO_DELETE_FAILED' });
-      if (!data) return send(response, 404, { error: 'NOT_FOUND' });
+      if (!data) return denyResource(response, 404, 'NOT_FOUND');
       return send(response, 200, { id: data.id });
     } catch {
       return send(response, 502, { error: 'MEMO_DELETE_FAILED' });
     }
   }
 
-  return { collection, item };
+
+  async function noticeAdmin(request, response) {
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('X-Resource-Id', 'class.notice.admin');
+
+    if (request.method !== 'PUT') {
+      response.setHeader('Allow', 'PUT');
+
+      return denyResource(
+        response, 405, 'METHOD_NOT_ALLOWED'
+      );
+    }
+
+    const context = await authorize(request, response);
+    if (!context) return;
+
+    // Only verified users explicitly approved by the server.
+    if (!isInstructor(context.userId)) {
+      return denyResource(
+        response, 403, 'INSTRUCTOR_REQUIRED'
+      );
+    }
+
+    const id = request.query?.id;
+
+    if (typeof id !== 'string' || !UUID.test(id)) {
+      return denyResource(
+        response, 400, 'INVALID_MEMO_ID'
+      );
+    }
+
+    const memo = validMemo(request.body);
+
+    if (!memo || (memo.id !== undefined && memo.id !== id)) {
+      return denyResource(
+        response, 400, 'INVALID_MEMO'
+      );
+    }
+
+    try {
+      const { data, error } = await context.supabase
+        .from('training_memos')
+        .update({
+          title: memo.title,
+          content: memo.body,
+        })
+        .eq('id', id)
+        .is('owner_id', null)
+        .select('id')
+        .maybeSingle();
+
+      if (error) {
+        return send(response, 502, {
+          error: 'NOTICE_UPDATE_FAILED'
+        });
+      }
+
+      if (!data) {
+        return denyResource(
+          response, 404, 'NOT_FOUND'
+        );
+      }
+
+      return send(response, 200, { id: data.id });
+    } catch {
+      return send(response, 502, {
+        error: 'NOTICE_UPDATE_FAILED'
+      });
+    }
+  }
+
+  return { collection, item, noticeAdmin };
 }
 
 const handlers = createMemoHandlers();
 export const collectionHandler = handlers.collection;
 export const itemHandler = handlers.item;
+export const noticeAdminHandler = handlers.noticeAdmin;

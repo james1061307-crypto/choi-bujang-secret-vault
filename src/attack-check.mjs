@@ -11,6 +11,104 @@ export async function runAttackChecks(config) {
       || app.pathname !== '/' || app.hostname.endsWith('.example')) {
     throw new Error('aleph.config.json의 실제 배포 주소를 먼저 넣어 주세요.');
   }
+
+  if (config.step === 8) {
+    const results = await runAttackChecks({
+      ...config,
+      step: 7,
+    });
+
+    const { decide } = await import('./decider.mjs');
+    const { fixtureRequests } =
+      await import('../scripts/fixture-7.mjs');
+    const { randomUUID } = await import('node:crypto');
+    const { spawnSync } = await import('node:child_process');
+
+    const { normal } = fixtureRequests();
+
+    const checks = [
+      {
+        attackId: 'local_memo_collection_denied',
+        request: {
+          ...normal,
+          path: '/api/memos',
+          route: 'GET /api/memos',
+        },
+        expected: 'deny / route_not_allowed',
+      },
+      {
+        attackId: 'local_notice_read_allowed',
+        request: {
+          ...normal,
+          service: 'notices',
+          method: 'GET',
+          path: '/api/training-memos',
+          route: 'GET /api/training-memos',
+        },
+        expected: 'allow / approved',
+      },
+      {
+        attackId: 'local_notice_write_denied',
+        request: {
+          ...normal,
+          service: 'notices',
+          method: 'PUT',
+          path: '/api/training-memos',
+          route: 'PUT /api/training-memos',
+        },
+        expected: 'deny / route_not_allowed',
+      },
+      {
+        attackId: 'local_instructor_resource_denied',
+        request: {
+          ...normal,
+          service: 'instructor',
+          path: '/api/instructor/materials',
+          route: 'GET /api/instructor/materials',
+        },
+        expected: 'deny / route_not_allowed',
+      },
+    ];
+
+    for (const check of checks) {
+      const response = await decide({
+        ...check.request,
+        requestId: randomUUID(),
+      });
+
+      results.push({
+        attackId: check.attackId,
+        expected: 'Local fixture: ' + check.expected,
+        observed: 'Local fixture: ' +
+          response.decision + ' / ' + response.reasonCode,
+      });
+    }
+
+    const apiTests = spawnSync(
+      process.execPath,
+      [
+        '--test',
+        '--test-name-pattern=stage-eight',
+        'test/memos.test.mjs',
+      ],
+      {
+        encoding: 'utf8',
+        timeout: 30000,
+        windowsHide: true,
+      }
+    );
+
+    results.push({
+      attackId: 'local_api_resource_authorization',
+      expected: 'Local API tests: PASS',
+      observed: apiTests.status === 0
+        ? 'Local API tests: PASS'
+        : 'Local API tests: FAIL',
+    });
+
+    return results;
+  }
+
   if (config.step === 7) {
     const results = await runAttackChecks({ ...config, step: 6 });
 

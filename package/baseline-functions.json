@@ -3,6 +3,7 @@
   "starter": "ChoiTimo/aleph-defense-starter",
   "functions": [],
   "allowedNew": [
+    "api/admin/training-memos/[id].js",
     "api/ai.js",
     "api/memos.js",
     "api/memos/[id].js",

@@ -20,7 +20,7 @@
 
 1. 로컬의 무시된 `supabase/seed.local.sql`을 열고 각 메모의 `content` 문장을 검색어로 복사합니다. 이 파일은 Git에 추가하거나 공개 저장소에 올리지 않습니다.
 2. Vercel 프로젝트의 **Deployments**에서 현재 Production 배포의 도메인을 확인합니다. 브라우저에서 해당 도메인의 `/`와 `/data.json`을 열고 페이지 소스에서도 각 문장을 검색합니다. 정적 페이지와 `/data.json`에서는 문장이 검색되지 않아야 합니다.
-3. `/api/training-memos`는 Supabase의 가상 메모를 반환하는 공개 함수이므로 이 응답에서는 문장이 검색되는 것이 현재 동작입니다. 이는 정적 파일 검사의 결과와 따로 기록하고, 공개 함수 주소 자체를 비공개라고 판단하지 않습니다.
+3. `/api/training-memos`는 Supabase의 가상 메모를 반환하는 로그인 검증을 요구하므로 비로그인 요청에는 메모를 반환하지 않습니다. 이는 정적 파일 검사의 결과와 따로 기록하고, 공개 함수 주소 자체를 비공개라고 판단하지 않습니다.
 4. GitHub에서 이 저장소의 기본 브랜치 최신 커밋을 연 다음 **Code** 검색에서 저장소 범위를 지정하고 복사한 문장을 하나씩 정확히 검색합니다. 최신 파일 검색 결과에 메모 문장이 없어야 합니다. 예전 커밋이나 배포를 검색 결과에서 제외하거나, 현재 검색 결과가 없다는 이유로 과거 노출까지 없었다고 판단하지 마세요.
 
 옛 공개 커밋이나 옛 배포가 남아 있는 동안 과거 노출이 해소됐다고 쓰지 마세요. 현재 배포·최신 파일의 검색 결과는 그 시점의 파일만 확인하며, 이력에 남은 과거 사본을 제거하거나 과거 접근이 없었음을 증명하지 않습니다.
@@ -29,7 +29,7 @@
 
 `vercel.json`은 정적 결과물 `public`을 배포합니다. 빌드 명령 `npm run build`는 Vercel이 제공하는 GitHub 저장소 소유자·이름, 커밋 SHA, 배포 URL을 검증하고 `public/aleph.json`을 생성합니다. 2단계 이후에는 오래된 `public/data.json`을 제거하며 새로 복사하지 않습니다. `/data.json`은 정적 경로로 제공되지 않아야 하며, `aleph.json`은 표시값 없이 계속 생성합니다. 배포 식별 값이 없으면 빌드가 실패하므로, 성공한 것처럼 빈 주소를 내보내지 않습니다. `aleph.json`의 내용만으로 저장소 소유권이나 방어 성공을 인정하지 않습니다. 심판이 공개 저장소의 실제 커밋과 배포된 자료를 따로 대조해야 합니다.
 
-`aleph.config.json`은 7단계이며 Supabase Auth의 issuer, audience, JWKS URL과 인증 대상 API 메서드·경로(`GET /api/training-memos`, `GET|POST /api/memos`, `GET|PUT|DELETE /api/memos/:id`)를 기록합니다. `originalApiUrl`에는 쿼리 없는 원본 자료 HTTPS 경로를 기록합니다. 심판이 anon 키를 사용해 원본 경로의 직접 접근을 확인합니다. `judgeIssuer`는 운영 측에서 제공하는 값이므로 변경하지 않습니다.
+`aleph.config.json`은 8단계이며 기존 인증 발급자와 원본 API 주소를 유지합니다. 판정기 허용 경로는 GET /api/training-memos, GET /api/memos/:id, PUT /api/memos/:id, DELETE /api/memos/:id입니다. 기존 개인 메모 목록 및 생성 API는 브라우저 기능을 위해 유지하며 서버에서 소유권을 확인합니다. judgeIssuer는 변경하지 않습니다.
 
 정적 화면만 빌드할 때는 `npm run build -- --local`을 사용합니다. 로컬에서 서버 함수를 함께 시험하려면 Vercel Functions를 실행하는 개발 환경을 사용하고, `SUPABASE_URL`과 `SUPABASE_SECRET_KEY`를 서버 환경에 설정합니다. 저장점 제출 묶음은 깨끗한 Git 작업 트리에서 `npm run bundle`로 만들며, 현재 배포에 실제 보낸 익명·잘못된 토큰 요청의 응답만 기록합니다. 이 자체 점검은 심판 판정이 아니며, 원본 API에 대한 anon 키 직접 요청 확인은 심판의 검증입니다.
 
@@ -132,3 +132,55 @@
 
 실제 운영 엔진의 재로그인 시각 검증 및 추가 인증 전 자료 차단 시험은 미실행 상태입니다.
 가상 요청의 판정 결과는 운영 심판의 실제 방어 성공 증거가 아닙니다.
+
+
+## 8단계 - 자원별 접근 제어 및 API 권한 검사
+
+### 구현 내용
+
+- 기존 device_registered 및 step_up_required 규칙 유지
+- resource_scope 규칙 추가
+- 개인 메모와 반 공지 자원 ID 분리
+- 개인 메모 단건 GET, PUT, DELETE 허용
+- 판정기를 통한 메모 전체 목록 및 생성 요청 거부
+- 반 공지 GET만 허용
+- 강사 자료 및 알 수 없는 경로 접근 거부
+- 쿼리, 중첩 경로, export 기능 경로 거부
+- 실제 자료 API의 기존 owner_id 검사 유지
+- 타인 메모 접근 시 HTTP 404 반환
+- 강사 관리 API PUT /api/admin/training-memos/:id 추가
+- INSTRUCTOR_USER_IDS 서버 환경변수 기반 강사 권한 확인
+- 강사 권한 미등록 시 관리 API 접근 거부
+- 클라이언트의 role 및 위조 헤더 무시
+- 개인정보 없는 짧은 접근 거부 사유 기록
+- 패키징 함수 기준표에 강사 관리 API 추가
+- aleph.config.json 단계 8 및 허용 경로 4개 적용
+
+### 검증 방법
+
+- node --check src/decider.mjs
+- npm run decider:test
+- npm run fixture:7
+- node --test test/memos.test.mjs
+- node --test test/package-starter.test.mjs
+- node --test test
+- npm run bundle
+
+### 자체 검증 결과
+
+- 자원 ID 검사 3건 통과
+- 구역별 판정 검사 25건 통과
+- 기존 판정기 검사 4건 통과
+- 기존 가상 사건 검사 2건 통과
+- API 권한 검사 6건 통과
+- 패키징 기준표 검사 3건 통과
+- 전체 테스트 33건 통과
+- 공격 자체 점검 20건 통과
+- 기존 배포 HTTP 상태 확인 7건 및 로컬 점검 13건
+
+### 운영 검증 범위
+
+실제 강사 계정 연동과 운영 심판의 권한 검증은 미실행 상태입니다.
+notices 서비스 이름과 route_not_allowed 이유 코드의 운영 등록부 호환성은 미확인 상태입니다.
+실제 8단계 배포 검증은 저장점 커밋 및 배포 이후 진행합니다.
+로컬 가상 시험을 운영 심판의 방어 성공 증거로 간주하지 않습니다.

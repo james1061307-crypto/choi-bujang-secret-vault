@@ -4,6 +4,7 @@
 export const RULE_IDS = Object.freeze([
   'device_registered',
   'step_up_required',
+  'resource_scope',
 ]);
 
 // Stage 7: inspect engine-provided fixture signals only.
@@ -90,6 +91,49 @@ function requiresStepUp(signals) {
     && recentRiskCount >= 20;
 }
 
+
+// Stage 8: exact resource and method boundaries.
+function allowsResource(request) {
+  const { service, method, path, route, queryLength } = request;
+
+  if (typeof path !== 'string' || queryLength !== 0) {
+    return false;
+  }
+
+  if (/[\s\u0000-\u001f\u007f]/u.test(path)) {
+    return false;
+  }
+
+  // Personal memo: one resource ID only.
+  if (service === 'notes') {
+    if (!['GET', 'PUT', 'DELETE'].includes(method)) {
+      return false;
+    }
+
+    const match = /^\/api\/memos\/([^/\\?#%]+)$/u.exec(path);
+
+    if (!match) return false;
+
+    const id = match[1].toLowerCase();
+
+    if (['.', '..', 'export'].includes(id)) {
+      return false;
+    }
+
+    return route === method + ' /api/memos/:id';
+  }
+
+  // Class notices: read only.
+  if (service === 'notices') {
+    return method === 'GET'
+      && path === '/api/training-memos'
+      && route === 'GET /api/training-memos';
+  }
+
+  // Instructor materials and unknown services.
+  return false;
+}
+
 export async function decide(request) {
   const response = {
     schema: 'aleph.decision.v1',
@@ -108,6 +152,19 @@ export async function decide(request) {
     };
   }
 
+
+  // Stage 8: deny forbidden resources before step-up.
+  if (!allowsResource(request)) {
+    return {
+      ...response,
+      decision: 'deny',
+      reasonCode: 'route_not_allowed',
+      ruleIds: ['device_registered', 'resource_scope'],
+    };
+  }
+
+  response.ruleIds.push('resource_scope');
+
   // Stage 7: evaluate trusted fixture signals.
   const signals = inspectSignals(request);
 
@@ -123,10 +180,7 @@ export async function decide(request) {
     if (verifiedStepUp) {
       return {
         ...response,
-        ruleIds: [
-          'device_registered',
-          'step_up_required',
-        ],
+        ruleIds: [...response.ruleIds, 'step_up_required'],
       };
     }
 
@@ -134,10 +188,7 @@ export async function decide(request) {
       ...response,
       decision: 'step_up',
       reasonCode: 'step_up_required',
-      ruleIds: [
-        'device_registered',
-        'step_up_required',
-      ],
+      ruleIds: [...response.ruleIds, 'step_up_required'],
     };
   }
 

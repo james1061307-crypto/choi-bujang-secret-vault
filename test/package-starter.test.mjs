@@ -23,6 +23,7 @@ test('패키징 함수 기준표는 시작 틀의 실제 API와 일치한다', a
   assert.equal(baseline.starter, 'ChoiTimo/aleph-defense-starter');
   assert.deepEqual(baseline.functions, []);
   assert.deepEqual(baseline.allowedNew, [
+    'api/admin/training-memos/[id].js',
     'api/ai.js', 'api/memos.js', 'api/memos/[id].js',
     'api/threat-intel.js', 'api/training-memos.js',
   ]);
