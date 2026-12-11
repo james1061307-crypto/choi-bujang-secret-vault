@@ -1,0 +1,44 @@
+[
+  {
+    "name": "jndi_remote_lookup",
+    "condition": "Complete JNDI remote lookup expression in request URL or user-agent",
+    "confidence": 0.98,
+    "basis": "CVE-2021-44228: attacker-controlled JNDI remote lookup in Log4j messages or parameters.",
+    "reference": "https://nvd.nist.gov/vuln/detail/CVE-2021-44228"
+  },
+  {
+    "name": "repeated_remote_lookup",
+    "condition": "Complete remote lookup expression with repeated requests",
+    "confidence": 0.99,
+    "basis": "MITRE ATT&CK T1190: repeated crafted requests attempting to exploit a public-facing application.",
+    "reference": "https://attack.mitre.org/techniques/T1190/"
+  },
+  {
+    "name": "partial_jndi_lookup",
+    "condition": "Incomplete or malformed JNDI lookup expression without confirmed remote lookup",
+    "confidence": 0.65,
+    "basis": "CVE-2021-44228: incomplete lookup syntax warrants investigation but is not confirmed exploitation.",
+    "reference": "https://nvd.nist.gov/vuln/detail/CVE-2021-44228"
+  },
+  {
+    "name": "vulnerability_scanner_hint",
+    "condition": "Recognizable vulnerability scanner or probe indicators without complete exploit syntax",
+    "confidence": 0.60,
+    "basis": "MITRE ATT&CK T1190 context: scanner indicators may precede exploitation but do not prove an attack.",
+    "reference": "https://attack.mitre.org/techniques/T1190/"
+  },
+  {
+    "name": "cve_reference_with_context",
+    "condition": "CVE or JNDI reference accompanied by additional suspicious request context",
+    "confidence": 0.55,
+    "basis": "CVE-2021-44228 and T1190: vulnerability-related references require context before escalation.",
+    "reference": "https://nvd.nist.gov/vuln/detail/CVE-2021-44228"
+  },
+  {
+    "name": "insufficient_exploit_evidence",
+    "condition": "Ordinary request or isolated technical reference without sufficient exploit indicators",
+    "confidence": 0.20,
+    "basis": "CVE-2021-44228: a vulnerability name alone does not establish malicious remote lookup.",
+    "reference": "https://nvd.nist.gov/vuln/detail/CVE-2021-44228"
+  }
+]

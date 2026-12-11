@@ -10,3 +10,4 @@ supabase/seed.local.sql
 xdr/alerts.log
 
 /public/xdr/web-injection/result.json
+/public/xdr/known-cve/result.json

@@ -33,6 +33,15 @@ await copyFile(
   resolve(root, 'public', 'xdr', 'web-injection', 'result.json')
 );
 console.log('XDR 제출 결과를 public/xdr/web-injection/result.json에 복사했습니다.');
+await mkdir(
+  resolve(root, 'public', 'xdr', 'known-cve'),
+  { recursive: true }
+);
+await copyFile(
+  resolve(root, 'xdr', 'known-cve', 'result.json'),
+  resolve(root, 'public', 'xdr', 'known-cve', 'result.json')
+);
+console.log('XDR-03 public result copied.');
 await build({
   entryPoints: [resolve(root, 'src', 'auth-ui.mjs')],
   outfile: resolve(root, 'public', 'auth.js'),
