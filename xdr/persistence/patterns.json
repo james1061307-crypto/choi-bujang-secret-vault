@@ -1,0 +1,65 @@
+[
+  {
+    "name": "unsigned_service_change",
+    "condition": "New or modified service with confirmed unsigned executable and strong persistence evidence",
+    "confidence": 0.98,
+    "basis": "MITRE ATT&CK T1543: suspicious system service creation or modification.",
+    "reference": "https://attack.mitre.org/techniques/T1543/"
+  },
+  {
+    "name": "suspicious_scheduled_task",
+    "condition": "Unfamiliar scheduled task with temporary executable or abnormal scheduling evidence",
+    "confidence": 0.96,
+    "basis": "MITRE ATT&CK T1053: scheduled task creation for recurring execution.",
+    "reference": "https://attack.mitre.org/techniques/T1053/"
+  },
+  {
+    "name": "unknown_autostart_entry",
+    "condition": "New autostart entry outside the established baseline with strong persistence evidence",
+    "confidence": 0.95,
+    "basis": "MITRE ATT&CK T1547.001 and T1543: unexpected startup entries or persistent services.",
+    "reference": "https://attack.mitre.org/techniques/T1547/001/"
+  },
+  {
+    "name": "combined_persistence",
+    "condition": "Multiple persistence mechanisms reference the same suspicious executable",
+    "confidence": 0.99,
+    "basis": "MITRE ATT&CK T1543 and T1053: correlated service and scheduled execution indicators.",
+    "reference": "https://attack.mitre.org/techniques/T1053/"
+  },
+  {
+    "name": "repeated_unsigned_services",
+    "condition": "Repeated registration of unsigned services with corroborating persistence evidence",
+    "confidence": 0.97,
+    "basis": "MITRE ATT&CK T1543: repeated suspicious service creation events.",
+    "reference": "https://attack.mitre.org/techniques/T1543/"
+  },
+  {
+    "name": "uncertain_service_activity",
+    "condition": "Service change or restart without sufficient evidence of malicious persistence",
+    "confidence": 0.60,
+    "basis": "MITRE ATT&CK T1543: service changes require investigation and contextual verification.",
+    "reference": "https://attack.mitre.org/techniques/T1543/"
+  },
+  {
+    "name": "uncertain_scheduled_task",
+    "condition": "Scheduled task activity with unknown signature or insufficient baseline information",
+    "confidence": 0.60,
+    "basis": "MITRE ATT&CK T1053: scheduled tasks may be legitimate or abused.",
+    "reference": "https://attack.mitre.org/techniques/T1053/"
+  },
+  {
+    "name": "uncertain_file_integrity",
+    "condition": "Unexpected executable or startup folder change without confirmed malicious execution",
+    "confidence": 0.65,
+    "basis": "MITRE ATT&CK T1547.001: unexpected startup folder changes warrant investigation.",
+    "reference": "https://attack.mitre.org/techniques/T1547/001/"
+  },
+  {
+    "name": "insufficient_persistence_evidence",
+    "condition": "Routine activity or insufficient evidence of malicious persistence",
+    "confidence": 0.20,
+    "basis": "MITRE ATT&CK T1543 and T1053: legitimate service and task activity alone does not prove compromise.",
+    "reference": "https://attack.mitre.org/techniques/T1543/"
+  }
+]

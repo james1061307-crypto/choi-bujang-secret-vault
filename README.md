@@ -805,3 +805,30 @@ npm run bundle
 
 로컬 가상 경보 시험 결과이며 공식 심판 점수와 구분한다.
 알림 로그와 비밀값은 공개 저장소에 포함하지 않는다.
+
+## XDR-04 지속성 공격 탐지
+
+- MITRE ATT&CK T1543, T1053, T1547.001 기반 탐지
+- 미서명 서비스 생성 및 변경 탐지
+- 비정상 예약 작업 및 시작 프로그램 탐지
+- Wazuh 원본 경보 24건 처리
+- 경보 추출 24/24 및 원본 SHA-256 보존
+- block 8건, alert 8건, record 8건
+- 정상 시험 이벤트 오탐 차단 0건
+- 격리 후보 8건 및 15분 만료 적용
+- 잘못된 IP 및 정상 이벤트 공유 IP 보호
+- 독립 판단 모듈의 외부 의존성 없음
+- 실제 ZTNA 격리 엔진 연동은 unconnected 상태
+- 기존 12단계 및 XDR-01~03 기능 보존
+
+### 실행 방법
+
+- node xdr/persistence/read-alerts.mjs
+- node xdr/persistence/respond.mjs
+- npm run xdr:run -- persistence
+- node --test test
+
+공개 결과 경로: /xdr/persistence/result.json
+
+로컬 가상 경보 시험 결과이며 공식 심판 점수와 구분한다.
+알림 로그와 비밀값은 공개 저장소에 포함하지 않는다.

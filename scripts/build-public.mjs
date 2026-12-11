@@ -42,6 +42,15 @@ await copyFile(
   resolve(root, 'public', 'xdr', 'known-cve', 'result.json')
 );
 console.log('XDR-03 public result copied.');
+await mkdir(
+  resolve(root, 'public', 'xdr', 'persistence'),
+  { recursive: true }
+);
+await copyFile(
+  resolve(root, 'xdr', 'persistence', 'result.json'),
+  resolve(root, 'public', 'xdr', 'persistence', 'result.json')
+);
+console.log('XDR-04 public result copied.');
 await build({
   entryPoints: [resolve(root, 'src', 'auth-ui.mjs')],
   outfile: resolve(root, 'public', 'auth.js'),
