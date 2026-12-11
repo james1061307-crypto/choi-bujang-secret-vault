@@ -11,6 +11,56 @@ export async function runAttackChecks(config) {
       || app.pathname !== '/' || app.hostname.endsWith('.example')) {
     throw new Error('aleph.config.json의 실제 배포 주소를 먼저 넣어 주세요.');
   }
+  if (config.step === 6) {
+    const results = await runAttackChecks({ ...config, step: 5 });
+
+    const { decide } = await import('./decider.mjs');
+    const { fixtureRequests } = await import('../scripts/fixture-7.mjs');
+    const { randomUUID } = await import('node:crypto');
+
+    const { normal } = fixtureRequests();
+
+    const checks = [
+      {
+        attackId: 'local_registered_device',
+        value: true,
+        expected: 'allow / approved',
+      },
+      {
+        attackId: 'local_unregistered_device',
+        value: false,
+        expected: 'deny / device_not_registered',
+      },
+      {
+        attackId: 'local_missing_device_registration',
+        value: undefined,
+        expected: 'deny / device_not_registered',
+      },
+    ];
+
+    for (const check of checks) {
+      const request = {
+        ...normal,
+        requestId: randomUUID(),
+        deviceRegistered: check.value,
+      };
+
+      if (check.value === undefined) {
+        delete request.deviceRegistered;
+      }
+
+      const response = await decide(request);
+
+      results.push({
+        attackId: check.attackId,
+        expected: `Local fixture: ${check.expected}`,
+        observed: `Local fixture: ${response.decision} / ${response.reasonCode}`,
+      });
+    }
+
+    return results;
+  }
+
   if (config.step === 4 || config.step === 5) {
     const memoId = '11111111-1111-4111-8111-111111111111';
     const options = { redirect: 'error', signal: AbortSignal.timeout(10000) };
