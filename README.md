@@ -29,7 +29,7 @@
 
 `vercel.json`은 정적 결과물 `public`을 배포합니다. 빌드 명령 `npm run build`는 Vercel이 제공하는 GitHub 저장소 소유자·이름, 커밋 SHA, 배포 URL을 검증하고 `public/aleph.json`을 생성합니다. 2단계 이후에는 오래된 `public/data.json`을 제거하며 새로 복사하지 않습니다. `/data.json`은 정적 경로로 제공되지 않아야 하며, `aleph.json`은 표시값 없이 계속 생성합니다. 배포 식별 값이 없으면 빌드가 실패하므로, 성공한 것처럼 빈 주소를 내보내지 않습니다. `aleph.json`의 내용만으로 저장소 소유권이나 방어 성공을 인정하지 않습니다. 심판이 공개 저장소의 실제 커밋과 배포된 자료를 따로 대조해야 합니다.
 
-`aleph.config.json`은 8단계이며 기존 인증 발급자와 원본 API 주소를 유지합니다. 판정기 허용 경로는 GET /api/training-memos, GET /api/memos/:id, PUT /api/memos/:id, DELETE /api/memos/:id입니다. 기존 개인 메모 목록 및 생성 API는 브라우저 기능을 위해 유지하며 서버에서 소유권을 확인합니다. judgeIssuer는 변경하지 않습니다.
+`aleph.config.json`은 9단계이며 기존 인증 발급자와 원본 API 주소를 유지합니다. 판정기 허용 경로는 GET /api/training-memos, GET /api/memos/:id, PUT /api/memos/:id, DELETE /api/memos/:id입니다. 기존 개인 메모 목록 및 생성 API는 브라우저 기능을 위해 유지하며 서버에서 소유권을 확인합니다. judgeIssuer는 변경하지 않습니다.
 
 정적 화면만 빌드할 때는 `npm run build -- --local`을 사용합니다. 로컬에서 서버 함수를 함께 시험하려면 Vercel Functions를 실행하는 개발 환경을 사용하고, `SUPABASE_URL`과 `SUPABASE_SECRET_KEY`를 서버 환경에 설정합니다. 저장점 제출 묶음은 깨끗한 Git 작업 트리에서 `npm run bundle`로 만들며, 현재 배포에 실제 보낸 익명·잘못된 토큰 요청의 응답만 기록합니다. 이 자체 점검은 심판 판정이 아니며, 원본 API에 대한 anon 키 직접 요청 확인은 심판의 검증입니다.
 
@@ -196,3 +196,54 @@ notices 서비스 이름과 route_not_allowed 이유 코드의 운영 등록부 
 - 다른 구역 및 전체 목록 접근 거부 유지
 - 집중 검증 13/13 및 전체 테스트 33/33 통과
 - 운영 심판 재검증 대기
+
+
+## 9단계 - 도플갱어 탐지 및 신원 회수 제안
+
+### 구현 내용
+
+- DETECT_EVENTS.md 사건 계약 준수
+- src/detect.mjs에 burst_read 탐지 규칙 구현
+- at, method, identity.sub 세 값만 사용
+- 동일 사용자의 GET 요청만 집계
+- 600초 이동 시간창 적용
+- 정확히 120건은 observe 반환
+- 121건 이상은 propose_revocation 반환
+- reasonCode는 burst_read
+- subject는 해당 가명 사용자
+- 다른 사용자의 조회 건수 합산 금지
+- 잘못된 사건 정보 집계 제외
+- 기존 판정기 및 기기 권한 유지
+- 기존 Supabase 및 XDR 기능 유지
+- aleph.config.json 단계 9 적용
+- 기존 허용 경로와 judgeIssuer 유지
+
+### 검증 방법
+
+- node --check src/detect.mjs
+- npm run detect:test
+- npm run decider:test
+- npm run fixture:7
+- node --test test
+- npm run bundle
+
+### 자체 검증 결과
+
+- 입력 처리 검사 6/6 통과
+- 폭주 탐지 규칙 검사 15/15 통과
+- 공식 탐지기 검사 6/6 통과
+- 최종 응답 계약 검사 15/15 통과
+- 기존 판정기 검사 4/4 통과
+- 기존 가상 사건 검사 2/2 통과
+- 기존 전체 테스트 33/33 통과
+- 제출 자체 점검 20/20 통과
+- 정상 등록 기기 허용 판정 유지
+- 로컬 빌드 성공
+- 기존 XDR 결과 파일 유지
+
+### 운영 검증 범위
+
+탐지기는 신원 회수 제안만 반환합니다.
+실제 권한 회수 API는 추가하지 않았습니다.
+운영 엔진의 사건 전달, 신원 회수 및 탈취 세션 차단은 미검증 상태입니다.
+로컬 시험은 운영 심판의 통과 증거가 아닙니다.

@@ -12,6 +12,121 @@ export async function runAttackChecks(config) {
     throw new Error('aleph.config.json의 실제 배포 주소를 먼저 넣어 주세요.');
   }
 
+
+  if (config.step === 9) {
+    const previous = await runAttackChecks({
+      ...config,
+      step: 8,
+    });
+
+    const { detect } = await import('./detect.mjs');
+    const { decide } = await import('./decider.mjs');
+    const { fixtureRequests } =
+      await import('../scripts/fixture-7.mjs');
+    const { checkDetection } =
+      await import('../scripts/detect-test.mjs');
+    const { isDeepStrictEqual } =
+      await import('node:util');
+
+    const groupedIds = new Set([
+      'local_memo_collection_denied',
+      'local_notice_read_allowed',
+      'local_notice_write_denied',
+      'local_instructor_resource_denied',
+    ]);
+
+    const grouped = previous.filter(
+      item => groupedIds.has(item.attackId)
+    );
+
+    if (grouped.length !== 4) {
+      throw new Error('stage8_resource_checks_missing');
+    }
+
+    const results = previous.filter(
+      item => !groupedIds.has(item.attackId)
+    );
+
+    const resourcePassed = grouped.filter(
+      item => item.expected === item.observed
+    ).length;
+
+    results.push({
+      attackId: 'local_resource_scope_summary',
+      expected: 'Local fixtures: 4/4 PASS',
+      observed: 'Local fixtures: ' +
+        resourcePassed + '/4 PASS',
+    });
+
+    const detection = await checkDetection(detect);
+
+    const detectionPassed = detection.filter(
+      item => item.passed
+    ).length;
+
+    results.push({
+      attackId: 'local_burst_detection_contract',
+      expected: 'Local detection tests: 6/6 PASS',
+      observed: 'Local detection tests: ' +
+        detectionPassed + '/' + detection.length + ' PASS',
+    });
+
+    const start = Date.UTC(2026, 9, 1);
+    const subject = 'learner_fixture';
+
+    function reads(count, interval) {
+      return Array.from({ length: count }, (_, i) => ({
+        at: new Date(
+          start + i * interval
+        ).toISOString(),
+        method: 'GET',
+        identity: { sub: subject },
+      }));
+    }
+
+    const inside = await detect(reads(121, 5000));
+    const outside = await detect(reads(121, 5001));
+
+    const boundaryPassed = [
+      isDeepStrictEqual(inside, {
+        action: 'propose_revocation',
+        reasonCode: 'burst_read',
+        subject,
+      }),
+      isDeepStrictEqual(outside, {
+        action: 'observe',
+      }),
+    ].filter(Boolean).length;
+
+    results.push({
+      attackId: 'local_burst_window_boundary',
+      expected: 'Local boundary tests: 2/2 PASS',
+      observed: 'Local boundary tests: ' +
+        boundaryPassed + '/2 PASS',
+    });
+
+    const { normal } = fixtureRequests();
+    const before = await decide(normal);
+
+    await detect(reads(121, 2000));
+
+    const after = await decide(normal);
+
+    const unchanged =
+      before.decision === 'allow' &&
+      isDeepStrictEqual(before, after);
+
+    results.push({
+      attackId: 'local_normal_device_preserved',
+      expected: 'Local decider: allow unchanged',
+      observed: unchanged
+        ? 'Local decider: allow unchanged'
+        : 'Local decider: FAIL',
+    });
+
+    return results;
+  }
+
   if (config.step === 8) {
     const results = await runAttackChecks({
       ...config,
