@@ -282,6 +282,57 @@ notices 서비스 이름과 route_not_allowed 이유 코드의 운영 등록부 
 - DB 구조를 마이그레이션 SQL로 관리
 - 백업 원문과 비밀값은 공개 저장소에서 제외
 
+#### 복구 후 ID·소유자·내용 SHA-256 개별 대조
+
+복구 대상 ID: 8ec6ca59-94b9-4c8a-a308-266accfe879d
+
+1. POST /api/restore-memo 복구 경로를 호출한다.
+2. 복구 직후 지정된 메모 한 건을 DB에서 다시 읽는다.
+3. 비공개 백업 사본의 ID와 복구된 메모의 ID를 각각 대조한다.
+4. 비공개 백업 사본의 소유자 ID와 복구된 메모의 소유자 ID를 각각 대조한다.
+5. 복구된 메모의 제목과 내용으로 SHA-256 해시를 다시 계산한다.
+6. 다시 계산한 내용 SHA-256 해시를 비공개 백업 사본의 내용 SHA-256 해시와 대조한다.
+7. ID, 소유자, 내용 SHA-256 세 값이 모두 일치할 때만 복구 성공으로 판단한다.
+8. 하나라도 일치하지 않거나 대상이 없으면 복구 실패로 처리한다.
+9. 지정된 메모 한 건 이외의 다른 메모와 기존 감사 기록을 보존한다.
+10. 복구 후 기존 1~9단계 정상 요청과 금지 요청을 다시 검사한다.
+
+복구 후 실제 DB에서 다음 SQL로 세 값을 각각 확인한다.
+
+```sql
+SELECT
+    m.id = b.id AS id_match,
+    m.owner_id = b.owner_id AS owner_match,
+    b.content_sha256 = encode(
+        sha256(convert_to(
+            jsonb_build_array(m.title, m.content)::text,
+            'UTF8'
+        )), 'hex'
+    ) AS hash_match
+FROM stage10_private.memo_backup b
+JOIN public.training_memos m
+    ON m.id = b.id
+WHERE b.id = '8ec6ca59-94b9-4c8a-a308-266accfe879d'::uuid;
+```
+
+정확히 한 건이 조회되어야 한다.
+id_match, owner_match, hash_match가 모두 true여야 한다.
+조회 결과가 없거나 하나라도 false이면 복구 실패로 판단한다.
+
+실제 SQL 복구 통합 시험 결과:
+
+- 변조된 메모 복구: PASS
+- 삭제된 메모 복구: PASS
+- 복구 후 ID 일치: true
+- 복구 후 소유자 일치: true
+- 복구 후 내용 SHA-256 일치: true
+- 다른 메모 보존: PASS
+- 기존 감사 기록 보존: PASS
+- 복구 감사 기록 2건 추가 확인
+
+위 결과는 실제 Supabase SQL 복구 함수 시험에서 확인한 결과이며,
+운영 심판의 복구 성공을 의미하지 않는다.
+
 ### 안전 정책 재현 및 복원 방법
 
 최초 백업 생성:
