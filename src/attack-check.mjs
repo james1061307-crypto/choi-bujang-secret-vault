@@ -11,6 +11,72 @@ export async function runAttackChecks(config) {
       || app.pathname !== '/' || app.hostname.endsWith('.example')) {
     throw new Error('aleph.config.json의 실제 배포 주소를 먼저 넣어 주세요.');
   }
+  if (config.step === 7) {
+    const results = await runAttackChecks({ ...config, step: 6 });
+
+    const { decide } = await import('./decider.mjs');
+    const { fixtureRequests } = await import('../scripts/fixture-7.mjs');
+    const { randomUUID } = await import('node:crypto');
+
+    const { normal, suspicious } = fixtureRequests();
+
+    const checks = [
+      {
+        attackId: 'local_combined_risk',
+        request: suspicious,
+        expected: 'step_up / step_up_required',
+      },
+      {
+        attackId: 'local_verified_step_up',
+        request: {
+          ...suspicious,
+          stepUp: { verified: true, authAgeSeconds: 60 },
+        },
+        expected: 'allow / approved',
+      },
+      {
+        attackId: 'local_expired_step_up',
+        request: {
+          ...suspicious,
+          stepUp: { verified: true, authAgeSeconds: 901 },
+        },
+        expected: 'step_up / step_up_required',
+      },
+      {
+        attackId: 'local_region_only',
+        request: {
+          ...normal,
+          signals: { ...normal.signals, region: 'foreign' },
+        },
+        expected: 'allow / approved',
+      },
+      {
+        attackId: 'local_unregistered_verified',
+        request: {
+          ...suspicious,
+          deviceRegistered: false,
+          stepUp: { verified: true, authAgeSeconds: 60 },
+        },
+        expected: 'deny / device_not_registered',
+      },
+    ];
+
+    for (const check of checks) {
+      const response = await decide({
+        ...check.request,
+        requestId: randomUUID(),
+      });
+
+      results.push({
+        attackId: check.attackId,
+        expected: `Local fixture: ${check.expected}`,
+        observed: `Local fixture: ${response.decision} / ${response.reasonCode}`,
+      });
+    }
+
+    return results;
+  }
+
   if (config.step === 6) {
     const results = await runAttackChecks({ ...config, step: 5 });
 

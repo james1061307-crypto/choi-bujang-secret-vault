@@ -29,7 +29,7 @@
 
 `vercel.json`은 정적 결과물 `public`을 배포합니다. 빌드 명령 `npm run build`는 Vercel이 제공하는 GitHub 저장소 소유자·이름, 커밋 SHA, 배포 URL을 검증하고 `public/aleph.json`을 생성합니다. 2단계 이후에는 오래된 `public/data.json`을 제거하며 새로 복사하지 않습니다. `/data.json`은 정적 경로로 제공되지 않아야 하며, `aleph.json`은 표시값 없이 계속 생성합니다. 배포 식별 값이 없으면 빌드가 실패하므로, 성공한 것처럼 빈 주소를 내보내지 않습니다. `aleph.json`의 내용만으로 저장소 소유권이나 방어 성공을 인정하지 않습니다. 심판이 공개 저장소의 실제 커밋과 배포된 자료를 따로 대조해야 합니다.
 
-`aleph.config.json`은 6단계이며 Supabase Auth의 issuer, audience, JWKS URL과 인증 대상 API 메서드·경로(`GET /api/training-memos`, `GET|POST /api/memos`, `GET|PUT|DELETE /api/memos/:id`)를 기록합니다. `originalApiUrl`에는 쿼리 없는 원본 자료 HTTPS 경로를 기록합니다. 심판이 anon 키를 사용해 원본 경로의 직접 접근을 확인합니다. `judgeIssuer`는 운영 측에서 제공하는 값이므로 변경하지 않습니다.
+`aleph.config.json`은 7단계이며 Supabase Auth의 issuer, audience, JWKS URL과 인증 대상 API 메서드·경로(`GET /api/training-memos`, `GET|POST /api/memos`, `GET|PUT|DELETE /api/memos/:id`)를 기록합니다. `originalApiUrl`에는 쿼리 없는 원본 자료 HTTPS 경로를 기록합니다. 심판이 anon 키를 사용해 원본 경로의 직접 접근을 확인합니다. `judgeIssuer`는 운영 측에서 제공하는 값이므로 변경하지 않습니다.
 
 정적 화면만 빌드할 때는 `npm run build -- --local`을 사용합니다. 로컬에서 서버 함수를 함께 시험하려면 Vercel Functions를 실행하는 개발 환경을 사용하고, `SUPABASE_URL`과 `SUPABASE_SECRET_KEY`를 서버 환경에 설정합니다. 저장점 제출 묶음은 깨끗한 Git 작업 트리에서 `npm run bundle`로 만들며, 현재 배포에 실제 보낸 익명·잘못된 토큰 요청의 응답만 기록합니다. 이 자체 점검은 심판 판정이 아니며, 원본 API에 대한 anon 키 직접 요청 확인은 심판의 검증입니다.
 
@@ -96,3 +96,39 @@
 - 새 저장소 npm install 성공
 - npm run bundle로 제출 묶음 생성
 - 실제 mTLS 공격 검증은 운영 심판이 수행
+
+## 7단계 - 복합 이상 접속 및 추가 인증
+
+### 구현 내용
+
+- 기존 device_registered 규칙 유지
+- step_up_required 규칙 추가
+- judge_fixture 출처의 가상 접속 정보 검사
+- 브라우저 위치 및 위조 헤더를 신뢰하지 않음
+- 지역 변경만으로 영구 차단하지 않음
+- 이상 시각, 낯선 네트워크, 최근 위험 행동이 겹치면 추가 인증 요구
+- 자체 정책: 00~05시, unusual 네트워크, 300초 이내 risk_signal 20건 이상
+- 유효한 추가 인증 상태의 가상 요청은 허용
+- 만료되거나 잘못된 인증 정보는 추가 인증 요구
+- 미등록 기기는 추가 인증 여부와 관계없이 거부
+- aleph.config.json 단계 7 적용
+
+### 검증 방법
+
+- node --check src/decider.mjs
+- npm run decider:test
+- npm run fixture:7
+- node --test test
+- npm run bundle
+
+### 로컬 검증 결과
+
+- 입력 검사 7건 통과
+- 복합 이상 접속 검사 9건 통과
+- 추가 인증 검사 14건 통과
+- 공식 판정기 테스트 4건 통과
+- 공식 가상 사건 테스트 2건 통과
+- 기존 전체 테스트 31건 통과
+
+실제 운영 엔진의 재로그인 시각 검증 및 추가 인증 전 자료 차단 시험은 미실행 상태입니다.
+가상 요청의 판정 결과는 운영 심판의 실제 방어 성공 증거가 아닙니다.
