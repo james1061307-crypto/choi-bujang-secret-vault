@@ -8,3 +8,5 @@ public/auth.js
 public/xdr/brute-force/result.json
 supabase/seed.local.sql
 xdr/alerts.log
+
+/public/xdr/web-injection/result.json

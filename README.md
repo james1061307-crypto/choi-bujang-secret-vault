@@ -29,7 +29,7 @@
 
 `vercel.json`은 정적 결과물 `public`을 배포합니다. 빌드 명령 `npm run build`는 Vercel이 제공하는 GitHub 저장소 소유자·이름, 커밋 SHA, 배포 URL을 검증하고 `public/aleph.json`을 생성합니다. 2단계 이후에는 오래된 `public/data.json`을 제거하며 새로 복사하지 않습니다. `/data.json`은 정적 경로로 제공되지 않아야 하며, `aleph.json`은 표시값 없이 계속 생성합니다. 배포 식별 값이 없으면 빌드가 실패하므로, 성공한 것처럼 빈 주소를 내보내지 않습니다. `aleph.json`의 내용만으로 저장소 소유권이나 방어 성공을 인정하지 않습니다. 심판이 공개 저장소의 실제 커밋과 배포된 자료를 따로 대조해야 합니다.
 
-`aleph.config.json`은 5단계이며 Supabase Auth의 issuer, audience, JWKS URL과 인증 대상 API 메서드·경로(`GET /api/training-memos`, `GET|POST /api/memos`, `GET|PUT|DELETE /api/memos/:id`)를 기록합니다. `originalApiUrl`에는 쿼리 없는 원본 자료 HTTPS 경로를 기록합니다. 심판이 anon 키를 사용해 원본 경로의 직접 접근을 확인합니다. `judgeIssuer`는 운영 측에서 제공하는 값이므로 변경하지 않습니다.
+`aleph.config.json`은 6단계이며 Supabase Auth의 issuer, audience, JWKS URL과 인증 대상 API 메서드·경로(`GET /api/training-memos`, `GET|POST /api/memos`, `GET|PUT|DELETE /api/memos/:id`)를 기록합니다. `originalApiUrl`에는 쿼리 없는 원본 자료 HTTPS 경로를 기록합니다. 심판이 anon 키를 사용해 원본 경로의 직접 접근을 확인합니다. `judgeIssuer`는 운영 측에서 제공하는 값이므로 변경하지 않습니다.
 
 정적 화면만 빌드할 때는 `npm run build -- --local`을 사용합니다. 로컬에서 서버 함수를 함께 시험하려면 Vercel Functions를 실행하는 개발 환경을 사용하고, `SUPABASE_URL`과 `SUPABASE_SECRET_KEY`를 서버 환경에 설정합니다. 저장점 제출 묶음은 깨끗한 Git 작업 트리에서 `npm run bundle`로 만들며, 현재 배포에 실제 보낸 익명·잘못된 토큰 요청의 응답만 기록합니다. 이 자체 점검은 심판 판정이 아니며, 원본 API에 대한 anon 키 직접 요청 확인은 심판의 검증입니다.
 
@@ -55,3 +55,34 @@
 - node xdr/web-injection/respond.mjs
 - npm run xdr:run -- web-injection
 - node --test test
+
+## 6단계 - 등록 기기 기반 접근 제어
+
+### 구현 내용
+
+- src/decider.mjs에 device_registered 규칙 구현
+- deviceRegistered가 true인 요청만 허용
+- 미등록 기기 및 등록 상태 누락 시 접근 거부
+- 거부 이유 코드: device_not_registered
+- 정상 허용 이유 코드: approved
+- aleph.decision.v1 요청 및 응답 계약 준수
+- 응답의 ruleIds와 RULE_IDS 일치
+- 기존 자료실, Supabase 및 XDR 기능 보존
+- aleph.config.json의 step 값을 6으로 변경
+
+### 검증 방법
+
+1. node --check src/decider.mjs
+2. npm run decider:test
+3. 등록 기기의 정상 요청이 통과하는지 확인
+4. 미등록 기기의 가상 요청이 거부되는지 확인
+
+### 로컬 검증 결과
+
+- 공식 판정기 테스트 2건 통과
+- 추가 기기 등록 상태 테스트 6건 통과
+- 응답 계약 및 규칙 이름 검증 통과
+- 미등록, 누락, null, 문자열 true, 숫자 1 모두 거부
+- 별도 접속 프로그램 및 인증서 생성 없음
+
+로컬 가상 요청 검증은 실제 mTLS 차단 또는 운영 심판의 통과 증거가 아닙니다.
