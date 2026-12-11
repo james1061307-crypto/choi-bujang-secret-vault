@@ -15,6 +15,122 @@ export async function runAttackChecks(config) {
 
 
 
+
+  if (config.step === 12) {
+    const previous = await runAttackChecks({
+      ...config,
+      step: 11
+    });
+
+    const groupedIds = new Set([
+      'local_combined_risk',
+      'local_verified_step_up',
+      'local_expired_step_up'
+    ]);
+
+    const grouped = previous.filter(
+      item => groupedIds.has(item.attackId)
+    );
+
+    if (grouped.length !== 3) {
+      throw new Error('previous_checks_missing');
+    }
+
+    const results = previous.filter(
+      item => !groupedIds.has(item.attackId)
+    );
+
+    const passed = grouped.filter(
+      item => item.expected === item.observed
+    ).length;
+
+    results.push({
+      attackId: 'local_previous_step_up_summary',
+      expected: 'Previous local checks: 3/3 PASS',
+      observed: 'Previous local checks: ' +
+        passed + '/3 PASS'
+    });
+
+    const { spawnSync } =
+      await import('node:child_process');
+
+    const tests = [
+      'test/operations.test.mjs',
+      'test/integration-check.test.mjs'
+    ];
+
+    let suitesPassed = 0;
+
+    for (const file of tests) {
+      const result = spawnSync(
+        process.execPath,
+        ['--test', file],
+        {
+          cwd: new URL('../', import.meta.url),
+          encoding: 'utf8',
+          timeout: 30000,
+          windowsHide: true
+        }
+      );
+
+      if (result.status === 0) suitesPassed++;
+    }
+
+    results.push({
+      attackId: 'local_operations_integration',
+      expected: 'Local operations suites: 2/2 PASS',
+      observed: 'Local operations suites: ' +
+        suitesPassed + '/2 PASS'
+    });
+
+    let apiPassed = false;
+
+    try {
+      const response = await fetch(
+        new URL('/api/operations', app),
+        {
+          cache: 'no-store',
+          redirect: 'error',
+          signal: AbortSignal.timeout(15000)
+        }
+      );
+
+      const report = await response.json();
+
+      apiPassed =
+        response.status === 200 &&
+        report.schema === 'byte-back.operations.v1' &&
+        typeof report.requestId === 'string' &&
+        Number.isFinite(Date.parse(report.checkedAt)) &&
+        report.policy.ruleCount === 3 &&
+        report.policy.decisions.length === 5 &&
+        report.policy.decisions.every(
+          item => item.passed === true
+        ) &&
+        report.detection.length === 4 &&
+        report.detection.every(
+          item => item.passed === true
+        ) &&
+        report.revocation.actualRevocation === null &&
+        report.recovery.backupVerified === true &&
+        report.recovery.verifiedFiles === 8 &&
+        report.officialAttacks.total === 41 &&
+        report.officialAttacks.passed === 0 &&
+        report.officialAttacks.failed === 0 &&
+        report.officialAttacks.notRun === 41;
+    } catch {}
+
+    results.push({
+      attackId: 'deployed_operations_summary',
+      expected: 'HTTP operations API: PASS',
+      observed: apiPassed
+        ? 'HTTP operations API: PASS'
+        : 'HTTP operations API: FAIL'
+    });
+
+    return results;
+  }
+
   if (config.step === 11) {
     const previous = await runAttackChecks({
       ...config,

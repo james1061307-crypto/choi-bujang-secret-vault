@@ -1,3 +1,4 @@
+import { runIntegrationChecks } from './integration-check.mjs';
 import { createDeviceSession, deviceAction } from './device-ui.mjs';
 import { createClient } from '@supabase/supabase-js';
 
@@ -328,6 +329,126 @@ if (typeof document !== 'undefined') {
   let busy = false;
   let generation = 0;
 
+  const integrationPanel =
+    document.querySelector('#integration-check');
+
+  const integrationRun =
+    document.querySelector('#integration-run');
+
+  const integrationCopy =
+    document.querySelector('#integration-copy');
+
+  const integrationStatus =
+    document.querySelector('#integration-status');
+
+  const integrationResults =
+    document.querySelector('#integration-results');
+
+  let integrationReport = [];
+  let integrationBusy = false;
+
+  integrationRun.addEventListener('click', async () => {
+    if (!approved || !device || integrationBusy) return;
+
+    const current = generation;
+    const signer = device;
+
+    integrationBusy = true;
+    integrationRun.disabled = true;
+    integrationCopy.disabled = true;
+
+    integrationReport = [];
+    integrationResults.replaceChildren();
+    integrationStatus.textContent = 'Running checks...';
+
+    try {
+      const rows = await runIntegrationChecks({
+        session,
+        device: signer,
+        stillCurrent: () =>
+          current === generation &&
+          approved &&
+          signer === device &&
+          navigator.onLine
+      });
+
+      if (
+        current !== generation ||
+        !approved
+      ) return;
+
+      integrationReport = rows;
+
+      for (const item of rows) {
+        const tr = document.createElement('tr');
+
+        for (const value of [
+          item.stage,
+          item.name,
+          item.source,
+          item.expected,
+          item.observed,
+          item.result,
+          item.requestId,
+          item.serverRequestId,
+          item.checkedAt
+        ]) {
+          const td = document.createElement('td');
+          td.textContent = String(value ?? '-');
+          td.style.padding = '10px';
+          td.style.borderBottom = '1px solid #40586e';
+
+          if (value === 'PASS') td.style.color = '#4ade80';
+          if (value === 'FAIL') td.style.color = '#f87171';
+          if (value === 'ERROR') td.style.color = '#f87171';
+          if (value === 'NOT_RUN') td.style.color = '#facc15';
+
+          tr.append(td);
+        }
+
+        integrationResults.append(tr);
+      }
+
+      const pass = rows.filter(
+        item => item.result === 'PASS'
+      ).length;
+
+      const fail = rows.filter(
+        item => ['FAIL', 'ERROR'].includes(item.result)
+      ).length;
+
+      const pending = rows.filter(
+        item => item.result === 'NOT_RUN'
+      ).length;
+
+      integrationStatus.textContent =
+        'PASS: ' + pass +
+        ' | FAIL/ERROR: ' + fail +
+        ' | NOT_RUN: ' + pending;
+
+      integrationCopy.disabled = false;
+    } catch {
+      integrationStatus.textContent = 'Check failed';
+    } finally {
+      integrationBusy = false;
+      integrationRun.disabled = false;
+    }
+  });
+
+  integrationCopy.addEventListener('click', async () => {
+    if (!approved || !integrationReport.length) return;
+
+    try {
+      await navigator.clipboard.writeText(
+        JSON.stringify(integrationReport, null, 2)
+      );
+      integrationStatus.textContent += ' | Copied';
+    } catch {
+      integrationStatus.textContent += ' | Copy failed';
+    }
+  });
+
+
   function updateButtons() {
     requestButton.disabled =
       !session?.access_token || busy || !navigator.onLine;
@@ -380,6 +501,12 @@ if (typeof document !== 'undefined') {
   function lock(message) {
     approved = false;
     generation++;
+
+    integrationPanel.hidden = true;
+    integrationReport = [];
+    integrationResults.replaceChildren();
+    integrationCopy.disabled = true;
+    integrationStatus.textContent = 'NOT_RUN';
 
     shared.hidden = true;
     list.replaceChildren();
@@ -534,6 +661,10 @@ if (typeof document !== 'undefined') {
       shared.hidden = false;
 
       await memoManager(session);
+
+      if (current === generation && approved) {
+        integrationPanel.hidden = false;
+      }
     } catch {
       if (current === generation) {
         lock('기기 검증 실패 — 보호 자료 접근 거부');

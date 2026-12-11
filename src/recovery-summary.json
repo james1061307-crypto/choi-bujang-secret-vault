@@ -1,0 +1,10 @@
+{
+  "source": "local_policy_recovery",
+  "version": "8fd4ff899fc4c951bc098e8660d12914274949af",
+  "algorithm": "SHA-256",
+  "verifiedFiles": 8,
+  "changedTrialFiles": 0,
+  "backupVerified": true,
+  "selfTestsPassed": 3,
+  "checkedAt": "2026-12-11T04:24:04.391Z"
+}

@@ -8,6 +8,7 @@
     "api/device.js",
     "api/memos.js",
     "api/memos/[id].js",
+    "api/operations.js",
     "api/restore-memo.js",
     "api/threat-intel.js",
     "api/training-memos.js"

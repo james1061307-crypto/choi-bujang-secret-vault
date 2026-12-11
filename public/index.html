@@ -42,6 +42,14 @@
   <main>
     <div class="eyebrow">BYTE BACK · 이메일 로그인</div>
     <h1>나만의 자료실</h1>
+<p>
+  <a href="/operations.html"
+     target="_blank"
+     rel="noopener noreferrer"
+     style="display:inline-block;background:#8ad8df;color:#101a28;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:700">
+    탈환 작전실 열기
+  </a>
+</p>
     <p>메모 본문은 정적 공개 파일에 두지 않고 서버 함수가 학습용 테이블에서 읽습니다. 기록은 실습용 가상 자료입니다.</p>
     <div class="notice">자료는 공개 서버 함수로 불러옵니다. 실제 개인정보나 비밀 자료를 넣지 마세요.</div>
     <section class="auth-panel" aria-labelledby="device-title">
@@ -99,7 +107,42 @@
       <p id="memo-status" role="status" aria-live="polite">로그인하면 내 메모를 관리할 수 있습니다.</p>
       <ul id="personal-notes" aria-live="polite"></ul>
     </section>
-  </main>
+  <section id="integration-check" class="auth-panel" hidden>
+  <h2>탈환 작전실 — 통합 보안 검사</h2>
+  <p class="auth-note">
+    실제 HTTP 응답과 서버 가상 시험 결과를 구분합니다.
+    공식 41종 심판 결과는 별도로 확인합니다.
+    메모 본문과 인증 정보는 기록하지 않습니다.
+  </p>
+  <div class="auth-form">
+    <button id="integration-run" type="button">
+      통합 보안 검사 실행
+    </button>
+    <button id="integration-copy" type="button" disabled>
+      가린 검사 결과 복사
+    </button>
+  </div>
+  <p id="integration-status" role="status">미실행</p>
+  <div style="overflow-x:auto">
+    <table style="border-collapse:collapse;width:100%;font-size:13px">
+      <thead>
+        <tr>
+          <th>단계</th>
+          <th>검사</th>
+          <th>출처</th>
+          <th>기대 결과</th>
+          <th>실제 결과</th>
+          <th>판정</th>
+          <th>요청 ID</th>
+          <th>서버 요청 ID</th>
+          <th>확인 시각</th>
+        </tr>
+      </thead>
+      <tbody id="integration-results"></tbody>
+    </table>
+  </div>
+</section>
+</main>
   <script type="module" src="/auth.js"></script>
   <script type="module" src="/pwa.js"></script>
 </body>

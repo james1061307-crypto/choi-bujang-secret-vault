@@ -29,7 +29,7 @@
 
 `vercel.json`은 정적 결과물 `public`을 배포합니다. 빌드 명령 `npm run build`는 Vercel이 제공하는 GitHub 저장소 소유자·이름, 커밋 SHA, 배포 URL을 검증하고 `public/aleph.json`을 생성합니다. 2단계 이후에는 오래된 `public/data.json`을 제거하며 새로 복사하지 않습니다. `/data.json`은 정적 경로로 제공되지 않아야 하며, `aleph.json`은 표시값 없이 계속 생성합니다. 배포 식별 값이 없으면 빌드가 실패하므로, 성공한 것처럼 빈 주소를 내보내지 않습니다. `aleph.json`의 내용만으로 저장소 소유권이나 방어 성공을 인정하지 않습니다. 심판이 공개 저장소의 실제 커밋과 배포된 자료를 따로 대조해야 합니다.
 
-`aleph.config.json`은 11단계이며 기존 인증 발급자와 원본 API 주소를 유지합니다. 판정기 허용 경로는 GET /api/training-memos, GET /api/memos/:id, PUT /api/memos/:id, DELETE /api/memos/:id입니다. 기존 개인 메모 목록 및 생성 API는 브라우저 기능을 위해 유지하며 서버에서 소유권을 확인합니다. judgeIssuer는 변경하지 않습니다.
+`aleph.config.json`은 12단계이며 기존 인증 발급자와 원본 API 주소를 유지합니다. 판정기 허용 경로는 GET /api/training-memos, GET /api/memos/:id, PUT /api/memos/:id, DELETE /api/memos/:id입니다. 기존 개인 메모 목록 및 생성 API는 브라우저 기능을 위해 유지하며 서버에서 소유권을 확인합니다. judgeIssuer는 변경하지 않습니다.
 
 정적 화면만 빌드할 때는 `npm run build -- --local`을 사용합니다. 로컬에서 서버 함수를 함께 시험하려면 Vercel Functions를 실행하는 개발 환경을 사용하고, `SUPABASE_URL`과 `SUPABASE_SECRET_KEY`를 서버 환경에 설정합니다. 저장점 제출 묶음은 깨끗한 Git 작업 트리에서 `npm run bundle`로 만들며, 현재 배포에 실제 보낸 익명·잘못된 토큰 요청의 응답만 기록합니다. 이 자체 점검은 심판 판정이 아니며, 원본 API에 대한 anon 키 직접 요청 확인은 심판의 검증입니다.
 
@@ -518,3 +518,265 @@ npm run bundle
 실제 운영 반 엔진의 기기 서명 계약과는 별도의 구현이다.
 브라우저 설치 및 배포 환경의 승인 전후 시험은 배포 후 수행한다.
 로컬 테스트는 운영 심판의 통과 증거가 아니다.
+
+
+## 12단계 - 탈환 작전실을 완성합니다
+
+### 구현 내용
+
+- public/operations.html 탈환 작전실 화면 구현
+- GET /api/operations 실제 서버 응답 연결
+- 기존 판정기 규칙 3개 및 판정 결과 표시
+- 탐지기 가상 사건 실행 결과 표시
+- 신원 회수 제안과 실제 회수 상태 구분
+- SHA-256 백업 검증 버전 및 확인 시각 표시
+- 공식 41종 공격 시험과 자체 검사 결과 분리
+- 미실행 시험은 NOT_RUN으로 기록
+- 기기 승인 후 통합 보안 검사 실행
+- 정상 요청과 금지 요청의 실제 HTTP 응답 검사
+- 기대 결과, 실제 결과, 요청 ID, 서버 요청 ID,
+  확인 시각 및 검사 출처 기록
+- 실패 및 통신 오류를 성공으로 처리하지 않음
+- 메모 본문, 토큰, 개인키, 개인정보 기록 금지
+- 기존 1~11단계 및 XDR 기능 보존
+
+### 학생 구현과 제공 엔진의 출처
+
+제공 엔진: ALEPH SDP 엔진
+
+제공 엔진은 검증된 신원, 기기, 요청 경로를 확인하고
+학생 판정기에 계약에 맞는 요청을 전달한다.
+실제 운영 신원 회수와 공식 심판 판정은 제공 엔진의 영역이다.
+
+학생 구현:
+
+- src/decider.mjs: 기기 및 자원 접근 판정
+- src/detect.mjs: 폭주 조회 탐지와 신원 회수 제안
+- src/memo-api.mjs: 개인 메모 소유권 검사
+- src/restore-api.mjs: 지정 메모 복구 API
+- scripts/policy-recovery.mjs: 안전 정책 백업 및 시험 복원
+- src/device-security.mjs: 기기 서명 검증
+- src/device-guard.mjs: 보호 API 기기 접근 검증
+- src/device-ui.mjs: 실행 메모리 기반 기기 서명
+- src/auth-ui.mjs: 로그인 및 기기 승인 화면
+- public/manifest.webmanifest: 설치형 웹앱 설정
+- src/operations.mjs: 작전실 결과 수집
+- src/integration-check.mjs: 통합 요청 검사
+- public/operations.html: 통합 관제 화면
+- xdr/: 학생 XDR 탐지 및 대응 코드
+
+학생 판정기 및 탐지기는 제공 엔진 자체를
+새로 구현하거나 대체한 것이 아니다.
+
+### 검사 기준 커밋
+
+직전 정상 기준 커밋:
+
+b898a23c6c2a3f8af909b7e45a533ec5a9f2da2a
+
+12단계 최종 검사 커밋은 저장점 커밋 후 git rev-parse HEAD,
+배포된 /aleph.json 및 artifacts/submission.json의 commit으로
+서로 일치하는지 확인한다.
+
+### 1. 설치 방법
+
+필수 환경:
+
+- Node.js 22 이상
+- npm
+- Git
+- HTTPS 지원 웹 브라우저
+- 기존 Supabase 프로젝트 및 Vercel 배포 환경
+
+저장소 복제:
+
+git clone https://github.com/james1061307-crypto/choi-bujang-secret-vault.git
+cd choi-bujang-secret-vault
+npm install
+
+SUPABASE_URL, SUPABASE_SECRET_KEY 등 서버 전용 설정은
+공식 환경변수 설정 화면에서 입력한다.
+
+비밀값과 비공개 백업 원문은 저장소에서 제공하지 않는다.
+
+기존 DB에는 마이그레이션이나 시드 파일을 중복 적용하지 않는다.
+새 DB를 구성하는 경우 마이그레이션을 순서대로 적용하고
+정상 시험 자료 및 지정 복구 메모의 비공개 백업을 별도로 준비한다.
+
+### 2. 판정기 및 탐지기 실행
+
+npm run decider:test
+npm run detect:test
+npm run fixture:7
+
+node --test test
+
+판정기 규칙:
+
+- device_registered
+- step_up_required
+- resource_scope
+
+탐지기 규칙:
+
+- 동일 가명 주체의 10분 이내 GET 요청 120건 초과
+- propose_revocation 및 burst_read 반환
+- 정상 조회는 observe 반환
+
+가상 시험 결과는 실제 운영 엔진의 신원 회수 증거가 아니다.
+
+### 3. 접속 앱 및 자료실 실행
+
+로컬 정적 빌드:
+
+npm run build -- --local
+
+서버 함수까지 포함한 시험은 Vercel 개발 환경 또는
+기존 HTTPS 배포에서 실행한다.
+
+실제 배포 주소:
+
+https://choi-bujang-secret-vault-nine-beryl.vercel.app/
+
+접속 순서:
+
+1. 자료실을 연다.
+2. 기존 시험 계정으로 로그인한다.
+3. 기기 승인 요청 버튼을 누른다.
+4. 관리자가 등록 ID를 확인하고 서버에서 해당 기기를 승인한다.
+5. 승인 결과 확인 버튼을 누른다.
+6. 서버 승인 및 서명 검증이 완료된 뒤 자료실을 이용한다.
+7. 브라우저의 웹앱 설치 기능으로 설치형 앱을 사용할 수 있다.
+
+별도의 접속 프로그램은 필요하지 않다.
+앱 설치 자체가 기기 승인이나 접근 권한을 의미하지 않는다.
+
+### 4. 탈환 작전실 실행
+
+작전실 주소:
+
+https://choi-bujang-secret-vault-nine-beryl.vercel.app/operations.html
+
+1. 자료실에서 탈환 작전실 열기를 누른다.
+2. 실제 API 결과 새로 확인 버튼을 누른다.
+3. GET /api/operations 응답과 화면의 결과를 비교한다.
+4. 요청 ID 및 확인 시각을 서버 기록과 대조한다.
+5. 승인된 자료실에서 통합 보안 검사 실행을 누른다.
+6. 기대 결과와 실제 결과를 확인한다.
+7. 가린 검사 결과 복사 버튼으로 결과를 확보한다.
+
+### 5. 정상 및 금지 요청 확인
+
+정상 요청:
+
+- 승인 기기의 유효한 서명 및 로그인 요청: HTTP 200
+- 기존 본인 메모 접근: 소유권 검사 후 허용
+- 등록 기기의 정상 가상 판정: allow
+- 유효한 추가 인증 가상 판정: allow
+
+금지 요청:
+
+- 비로그인 요청: HTTP 401
+- 잘못된 인증 토큰: HTTP 401
+- 미등록 기기: HTTP 403
+- 서명 없는 보호 요청: HTTP 403
+- 서명 후 경로 및 본문 변경: HTTP 403
+- 동일 서명 재전송: HTTP 403
+- 타인 메모 조회: HTTP 404
+- 허용되지 않은 자원 가상 요청: deny
+
+타인 메모 조회 시험은 대상 메모가 존재하고
+다른 시험 계정의 소유임을 별도로 확인해야 한다.
+404 응답만으로 타인 메모 소유권 검증 전체를 증명하지 않는다.
+
+### 6. 중지 방법
+
+- 자료실에서 로그아웃한다.
+- 자료실과 설치형 웹앱을 종료한다.
+- 실행 메모리의 로그인 세션 및 기기 개인키를 해제한다.
+- 실행 중인 로컬 개발 서버는 Ctrl+C로 중지한다.
+- 필요한 경우 관리자가 해당 기기의 상태를 revoked로 변경한다.
+- 로컬 종료와 운영 엔진 전체 중지를 혼동하지 않는다.
+
+### 7. 백업 및 복구 방법
+
+기존 안전 정책 백업 기준 버전:
+
+8fd4ff899fc4c951bc098e8660d12914274949af
+
+기존 비공개 백업 검사:
+
+node scripts/policy-recovery.mjs verify
+node scripts/policy-recovery.mjs diff
+node scripts/policy-recovery.mjs selftest
+
+복구 대상 미리 확인:
+
+node scripts/policy-recovery.mjs restore
+
+관리자가 시험 사본 복구 범위를 확인하고 승인한 경우:
+
+node scripts/policy-recovery.mjs restore --apply
+
+복구 후:
+
+node scripts/policy-recovery.mjs verify
+node scripts/policy-recovery.mjs diff
+
+이 스크립트는 시험용 정책 사본만 복원한다.
+현재 운영 정책 파일과 기존 DB 자료를 덮어쓰지 않는다.
+
+새로 복제한 12단계 저장소에는 비공개 백업이 없다.
+기존 검증된 백업을 안전하게 전달받아 사용한다.
+현재 12단계 코드에 init을 무조건 실행하지 않는다.
+init은 기존 9단계 기준 정책과 일치하는 환경에서만 실행한다.
+
+메모 복구:
+
+- 기존 시험 계정 B의 지정 메모 한 건만 복구
+- 승인된 기기의 유효한 서명과 기존 로그인 필요
+- POST /api/restore-memo 호출
+- 복구 후 ID, 소유자, 내용 SHA-256 개별 대조
+- 다른 메모 및 기존 감사 기록 보존
+- 검증 실패 시 성공 처리 금지
+
+복구 후 기존 정상 요청과 금지 요청을 다시 시험한다.
+
+### 8. 회귀 검사 및 제출
+
+npm run decider:test
+npm run detect:test
+npm run fixture:7
+node --test test
+npm run build -- --local
+npm run bundle
+
+제출 전 GitHub 최신 커밋과 Vercel 배포 커밋을 비교한다.
+공개 저장소에 비공개 백업, 토큰, 비밀번호를 추가하지 않는다.
+
+### 9. 확인된 로컬 시험 결과
+
+- 전체 회귀 시험 76/76 통과
+- 판정기 시험 4/4 통과
+- 탐지기 시험 6/6 통과
+- 작전실 시험 5/5 통과
+- 통합 검사 모듈 시험 6/6 통과
+- 기존 정책 백업 파일 8개 검증
+- 백업 자체 시험 3/3 통과
+- 기존 판정기, 탐지기 및 보호 API 변경 없음
+- 기존 XDR 결과 보존
+
+### 10. 공식 41종 공격 시험 상태
+
+현재 작전실에서 확인한 공식 심판 결과 없음.
+
+- 확인된 통과: 0종
+- 확인된 실패: 0종
+- 작전실에서 미실행 또는 미확인: 41종
+
+서버 가상 시험과 실제 HTTP 자체 검사는
+공식 41종 공격 방어 점수에 합산하지 않는다.
+
+실제 엔진 신원 회수, 배포 후 통합 검사,
+복구 API의 실제 호출 및 복구 후 재검증 결과는
+확인 전까지 미실행 또는 미확인으로 남긴다.

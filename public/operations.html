@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BYTE BACK | 탈환 작전실</title>
+<meta name="theme-color" content="#101a28">
+<link rel="icon" href="/icons/icon-192.png">
+<style>
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #101a28;
+  color: #ecf4ff;
+}
+main {
+  max-width: 1180px;
+  margin: auto;
+  padding: 36px 20px 64px;
+}
+h1 { font-size: clamp(30px, 5vw, 46px); }
+h2 { font-size: 20px; }
+p { color: #bfd0e5; line-height: 1.7; }
+.eyebrow {
+  color: #8ad8df;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 16px;
+}
+.panel {
+  background: #1a2a3d;
+  border: 1px solid #40586e;
+  border-radius: 16px;
+  padding: 22px;
+  margin-bottom: 18px;
+}
+.value {
+  font-size: 32px;
+  font-weight: 800;
+  color: #8ad8df;
+}
+.small {
+  font-size: 13px;
+  color: #a8bed3;
+  overflow-wrap: anywhere;
+}
+.warning { color: #facc15; }
+.pass { color: #4ade80; }
+.fail { color: #f87171; }
+button, a.button {
+  display: inline-block;
+  background: #8ad8df;
+  color: #101a28;
+  border: 0;
+  border-radius: 8px;
+  padding: 12px 20px;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+button:disabled { opacity: .5; }
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 24px 0;
+}
+.table-wrap { overflow-x: auto; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+}
+th, td {
+  padding: 12px;
+  border-bottom: 1px solid #40586e;
+  text-align: left;
+}
+td { overflow-wrap: anywhere; }
+th { color: #8ad8df; }
+progress {
+  width: 100%;
+  height: 18px;
+  accent-color: #4ade80;
+}
+@media(max-width:650px) {
+  .grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">BYTE BACK · SECURITY OPERATIONS</div>
+  <h1>탈환 작전실</h1>
+  <p>판정 · 탐지 · 신원 회수 · 복구 통합 관제</p>
+
+  <div class="actions">
+    <a class="button" href="/">자료실 돌아가기</a>
+    <button id="refresh" type="button">실제 API 결과 새로 확인</button>
+  </div>
+
+  <p id="status" role="status">서버 결과 확인 전</p>
+  <p id="request" class="small"></p>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>판정기 규칙</h2>
+      <div class="value" id="rules">미확인</div>
+      <p id="rule-names"></p>
+    </section>
+
+    <section class="panel">
+      <h2>탐지 사건</h2>
+      <div class="value" id="events">미실행</div>
+      <p>서버에서 실행한 가상 사건 검사</p>
+    </section>
+
+    <section class="panel">
+      <h2>신원 회수 상태</h2>
+      <div class="value" id="revocations">미확인</div>
+      <p id="revocation-state" class="warning">
+        실제 엔진 회수 결과 미확인
+      </p>
+    </section>
+
+    <section class="panel">
+      <h2>안전 정책 복구</h2>
+      <div class="value" id="recovery">미확인</div>
+      <p id="recovery-version" class="small"></p>
+      <p id="recovery-time" class="small"></p>
+    </section>
+  </div>
+
+  <section class="panel">
+    <h2>공식 41종 공격 방어 시험</h2>
+    <div class="value" id="official-count">미확인</div>
+    <progress id="official-progress" max="41" value="0"></progress>
+    <p id="official-status">공식 시험 결과를 확인하지 않았습니다.</p>
+    <p class="warning">
+      자체 검사와 운영 심판의 결과는 별도로 집계합니다.
+    </p>
+  </section>
+
+  <section class="panel">
+    <h2>서버 판정기 가상 시험 기록</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>검사</th>
+            <th>기대</th>
+            <th>실제</th>
+            <th>결과</th>
+            <th>요청 ID</th>
+            <th>확인 시각</th>
+          </tr>
+        </thead>
+        <tbody id="decisions"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>서버 탐지기 가상 사건 기록</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>조회 건수</th>
+            <th>기대</th>
+            <th>실제</th>
+            <th>결과</th>
+            <th>요청 ID</th>
+            <th>확인 시각</th>
+          </tr>
+        </thead>
+        <tbody id="detection"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <p class="small">
+    학생 판정 및 탐지 코드 · 제공 엔진 ALEPH SDP Engine.
+    메모 본문과 인증 비밀값은 작전실에 표시하지 않습니다.
+  </p>
+</main>
+<script type="module" src="/operations.js"></script>
+</body>
+</html>
