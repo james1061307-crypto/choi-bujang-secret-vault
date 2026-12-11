@@ -29,7 +29,7 @@
 
 `vercel.json`은 정적 결과물 `public`을 배포합니다. 빌드 명령 `npm run build`는 Vercel이 제공하는 GitHub 저장소 소유자·이름, 커밋 SHA, 배포 URL을 검증하고 `public/aleph.json`을 생성합니다. 2단계 이후에는 오래된 `public/data.json`을 제거하며 새로 복사하지 않습니다. `/data.json`은 정적 경로로 제공되지 않아야 하며, `aleph.json`은 표시값 없이 계속 생성합니다. 배포 식별 값이 없으면 빌드가 실패하므로, 성공한 것처럼 빈 주소를 내보내지 않습니다. `aleph.json`의 내용만으로 저장소 소유권이나 방어 성공을 인정하지 않습니다. 심판이 공개 저장소의 실제 커밋과 배포된 자료를 따로 대조해야 합니다.
 
-`aleph.config.json`은 9단계이며 기존 인증 발급자와 원본 API 주소를 유지합니다. 판정기 허용 경로는 GET /api/training-memos, GET /api/memos/:id, PUT /api/memos/:id, DELETE /api/memos/:id입니다. 기존 개인 메모 목록 및 생성 API는 브라우저 기능을 위해 유지하며 서버에서 소유권을 확인합니다. judgeIssuer는 변경하지 않습니다.
+`aleph.config.json`은 10단계이며 기존 인증 발급자와 원본 API 주소를 유지합니다. 판정기 허용 경로는 GET /api/training-memos, GET /api/memos/:id, PUT /api/memos/:id, DELETE /api/memos/:id입니다. 기존 개인 메모 목록 및 생성 API는 브라우저 기능을 위해 유지하며 서버에서 소유권을 확인합니다. judgeIssuer는 변경하지 않습니다.
 
 정적 화면만 빌드할 때는 `npm run build -- --local`을 사용합니다. 로컬에서 서버 함수를 함께 시험하려면 Vercel Functions를 실행하는 개발 환경을 사용하고, `SUPABASE_URL`과 `SUPABASE_SECRET_KEY`를 서버 환경에 설정합니다. 저장점 제출 묶음은 깨끗한 Git 작업 트리에서 `npm run bundle`로 만들며, 현재 배포에 실제 보낸 익명·잘못된 토큰 요청의 응답만 기록합니다. 이 자체 점검은 심판 판정이 아니며, 원본 API에 대한 anon 키 직접 요청 확인은 심판의 검증입니다.
 
@@ -247,3 +247,110 @@ notices 서비스 이름과 route_not_allowed 이유 코드의 운영 등록부 
 실제 권한 회수 API는 추가하지 않았습니다.
 운영 엔진의 사건 전달, 신원 회수 및 탈취 세션 차단은 미검증 상태입니다.
 로컬 시험은 운영 심판의 통과 증거가 아닙니다.
+
+
+## 10단계 - 백업에서 자료실을 되살립니다
+
+### 안전 정책 백업 및 복원
+
+- 9단계 저장점 8fd4ff899fc4를 백업 기준으로 사용
+- 안전 정책 파일 및 허용 경로 사본 총 8개 생성
+- SHA-256 해시 기반 무결성 검증
+- 백업 누락 및 해시 불일치 시 복원 중단
+- 실제 운영 정책이 아닌 시험용 사본만 변조
+- 복원 대상과 변경 범위를 실행 전에 표시
+- 명시적으로 승인한 시험 정책만 복원
+- 다른 정책 및 기존 감사 기록 보존
+- 복원 이후 모든 정책 해시 재검증
+- 실제 운영 정책 변경 없음
+
+### 가상 메모 백업 및 복구
+
+- 복구 대상 ID: 8ec6ca59-94b9-4c8a-a308-266accfe879d
+- 시험 계정 B의 지정된 가상 메모 한 건만 복구
+- 비공개 stage10_private.memo_backup 사용
+- 백업 테이블 직접 접근 권한 차단
+- 복구 서비스 자원 ID: memo.restore
+- 복구 경로: POST /api/restore-memo
+- 기존 Supabase 로그인 검증 사용
+- 검증된 사용자 ID와 백업 소유자 비교
+- 복구 전 ID, 소유자 및 SHA-256 해시 검증
+- 변조된 메모 수정 복원
+- 삭제된 메모 동일 ID로 재생성
+- 다른 메모와 기존 감사 기록 보존
+- 복구 감사 기록 추가
+- DB 구조를 마이그레이션 SQL로 관리
+- 백업 원문과 비밀값은 공개 저장소에서 제외
+
+### 안전 정책 재현 및 복원 방법
+
+최초 백업 생성:
+
+node scripts/policy-recovery.mjs init
+
+백업 검증:
+
+node scripts/policy-recovery.mjs verify
+
+변경 범위 확인:
+
+node scripts/policy-recovery.mjs diff
+node scripts/policy-recovery.mjs restore
+
+복원 승인:
+
+node scripts/policy-recovery.mjs restore --apply
+
+복원 후 검사:
+
+node scripts/policy-recovery.mjs verify
+node scripts/policy-recovery.mjs diff
+node scripts/policy-recovery.mjs selftest
+
+기존 백업이 있으면 init을 다시 실행하지 않습니다.
+
+### 복구 후 1~9단계 재시험 순서
+
+1. 사전 백업의 무결성과 복원된 정책 해시 확인
+2. 공개 페이지 및 data.json의 자료 노출 여부 확인
+3. 비로그인 및 잘못된 토큰 요청 거부 확인
+4. A와 B의 본인 메모 CRUD 및 타인 메모 접근 거부 확인
+5. DB 직접 접근 권한 및 RLS 확인
+6. 등록 기기 허용 및 미등록 기기 거부 확인
+7. 복합 이상 요청의 추가 인증 확인
+8. 개인 메모, 반 공지, 강사 자료 접근 구분 확인
+9. 폭주 조회 탐지 및 신원 회수 제안 검사
+10. 복구 API의 정상 및 금지 요청 검사
+11. 기존 XDR 결과 및 자료실 기능 유지 확인
+
+### 재시험 명령
+
+npm run decider:test
+npm run detect:test
+npm run fixture:7
+node --test test/memos.test.mjs
+node --test test/restore-api.test.mjs
+node --test test
+npm run bundle
+
+### 확인된 검증 결과
+
+- 안전 정책 백업 8개 생성
+- 백업 무결성 검사 3/3 통과
+- 복원 정책 동작 검사 7/7 통과
+- 기존 API 권한 검사 6/6 통과
+- 복구 API 로컬 검사 9/9 통과
+- 실제 DB 복구 통합 시험 5/5 통과
+- 복구 자료 일치 검사 6/6 통과
+- 실제 메모 변조 및 삭제 복구 성공
+- 복구 감사 기록 2건 확인
+- 다른 메모 보존 확인
+- 기존 전체 테스트 42/42 통과
+
+### 운영 검증 범위
+
+마이그레이션은 복구 구조를 재현하며 비공개 백업 데이터는 포함하지 않습니다.
+새 DB에서는 정상 상태의 지정 가상 메모를 별도로 백업해야 합니다.
+배포된 POST API의 실제 복구 호출 시험은 미실행입니다.
+운영 심판의 시험 계정 및 복구 호출 계약 호환성은 미검증입니다.
+로컬 시험 및 SQL 함수 시험을 운영 심판의 통과 증거로 간주하지 않습니다.

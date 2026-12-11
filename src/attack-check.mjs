@@ -13,6 +13,169 @@ export async function runAttackChecks(config) {
   }
 
 
+
+  if (config.step === 10) {
+    const previous = await runAttackChecks({
+      ...config,
+      step: 9
+    });
+
+    const { spawnSync } =
+      await import('node:child_process');
+
+    const groupedIds = new Set([
+      'local_resource_scope_summary',
+      'local_burst_detection_contract',
+      'local_burst_window_boundary',
+      'local_normal_device_preserved'
+    ]);
+
+    const grouped = previous.filter(
+      item => groupedIds.has(item.attackId)
+    );
+
+    if (grouped.length !== 4) {
+      throw new Error('previous_checks_missing');
+    }
+
+    const results = previous.filter(
+      item => !groupedIds.has(item.attackId)
+    ).map(item => {
+      const status = /^HTTP (\d{3})/.exec(item.expected);
+
+      return status
+        ? { ...item, expected: 'HTTP ' + status[1] }
+        : item;
+    });
+
+    const groupedPassed = grouped.filter(
+      item => item.expected === item.observed
+    ).length;
+
+    results.push({
+      attackId: 'local_previous_policy_detection_summary',
+      expected: 'Local checks: 4/4 PASS',
+      observed: 'Local checks: ' +
+        groupedPassed + '/4 PASS'
+    });
+
+    function runLocal(args) {
+      return spawnSync(process.execPath, args, {
+        cwd: new URL('../', import.meta.url),
+        encoding: 'utf8',
+        timeout: 30000,
+        windowsHide: true
+      });
+    }
+
+    const verify = runLocal([
+      'scripts/policy-recovery.mjs', 'verify'
+    ]);
+
+    const diff = runLocal([
+      'scripts/policy-recovery.mjs', 'diff'
+    ]);
+
+    const selftest = runLocal([
+      'scripts/policy-recovery.mjs', 'selftest'
+    ]);
+
+    const policyPassed =
+      verify.status === 0 &&
+      verify.stdout.includes('Backup verification: PASS') &&
+      diff.status === 0 &&
+      diff.stdout.includes('Changed files: 0') &&
+      selftest.status === 0 &&
+      selftest.stdout.includes('Backup checks passed: 3/3');
+
+    results.push({
+      attackId: 'local_policy_recovery_verified',
+      expected: 'Local backup and recovery: PASS',
+      observed: policyPassed
+        ? 'Local backup and recovery: PASS'
+        : 'Local backup and recovery: FAIL'
+    });
+
+    const apiTest = runLocal([
+      '--test', 'test/restore-api.test.mjs'
+    ]);
+
+    results.push({
+      attackId: 'local_restore_api_authorization',
+      expected: 'Local restore API tests: PASS',
+      observed: apiTest.status === 0
+        ? 'Local restore API tests: PASS'
+        : 'Local restore API tests: FAIL'
+    });
+
+    const restoreUrl = new URL(
+      '/api/restore-memo', app
+    );
+
+    const cases = [
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: '{}',
+        status: 401,
+        error: 'UNAUTHORIZED'
+      },
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer invalid'
+        },
+        body: '{}',
+        status: 401,
+        error: 'UNAUTHORIZED'
+      },
+      {
+        method: 'GET',
+        status: 405,
+        error: 'METHOD_NOT_ALLOWED'
+      }
+    ];
+
+    let httpPassed = 0;
+
+    for (const item of cases) {
+      try {
+        const response = await fetch(restoreUrl, {
+          method: item.method,
+          headers: item.headers,
+          body: item.body,
+          redirect: 'error',
+          signal: AbortSignal.timeout(10000)
+        });
+
+        const body = await response.json();
+
+        if (
+          response.status === item.status &&
+          body &&
+          Object.keys(body).length === 1 &&
+          body.error === item.error
+        ) {
+          httpPassed++;
+        }
+      } catch {
+        // Failed requests are not counted as passes.
+      }
+    }
+
+    results.push({
+      attackId: 'deployed_restore_api_denials',
+      expected: 'HTTP restore denial checks: 3/3 PASS',
+      observed: 'HTTP restore denial checks: ' +
+        httpPassed + '/3 PASS'
+    });
+
+    return results;
+  }
+
   if (config.step === 9) {
     const previous = await runAttackChecks({
       ...config,
