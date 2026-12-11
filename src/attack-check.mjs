@@ -19,20 +19,22 @@ export async function runAttackChecks(config) {
   if (config.step === 12) {
     const previous = await runAttackChecks({
       ...config,
-      step: 11
+      step: 11,
+      bundleReadOnly: true
     });
 
     const groupedIds = new Set([
       'local_combined_risk',
       'local_verified_step_up',
-      'local_expired_step_up'
+      'local_expired_step_up',
+      'local_region_only'
     ]);
 
     const grouped = previous.filter(
       item => groupedIds.has(item.attackId)
     );
 
-    if (grouped.length !== 3) {
+    if (grouped.length !== 4) {
       throw new Error('previous_checks_missing');
     }
 
@@ -46,9 +48,9 @@ export async function runAttackChecks(config) {
 
     results.push({
       attackId: 'local_previous_step_up_summary',
-      expected: 'Previous local checks: 3/3 PASS',
+      expected: 'Previous local checks: 4/4 PASS',
       observed: 'Previous local checks: ' +
-        passed + '/3 PASS'
+        passed + '/4 PASS'
     });
 
     const { spawnSync } =
@@ -240,6 +242,7 @@ export async function runAttackChecks(config) {
     let denied = 0;
 
     for (const authorization of [null, 'Bearer invalid']) {
+      if (config.bundleReadOnly) break;
       try {
         const headers = {
           'Content-Type': 'application/json'
@@ -275,8 +278,9 @@ export async function runAttackChecks(config) {
     results.push({
       attackId: 'deployed_device_auth_denials',
       expected: 'HTTP device denials: 2/2 PASS',
-      observed: 'HTTP device denials: ' +
-        denied + '/2 PASS'
+      observed: config.bundleReadOnly
+        ? 'not_run'
+        : 'HTTP device denials: ' + denied + '/2 PASS'
     });
 
     return results;
@@ -410,6 +414,10 @@ export async function runAttackChecks(config) {
     let httpPassed = 0;
 
     for (const item of cases) {
+      if (
+        config.bundleReadOnly &&
+        !['GET', 'HEAD'].includes(item.method)
+      ) continue;
       try {
         const response = await fetch(restoreUrl, {
           method: item.method,
@@ -434,12 +442,27 @@ export async function runAttackChecks(config) {
       }
     }
 
-    results.push({
-      attackId: 'deployed_restore_api_denials',
-      expected: 'HTTP restore denial checks: 3/3 PASS',
-      observed: 'HTTP restore denial checks: ' +
-        httpPassed + '/3 PASS'
-    });
+    if (config.bundleReadOnly) {
+      results.push({
+        attackId: 'deployed_restore_api_denials',
+        expected: 'HTTP restore POST denials: 2/2 PASS',
+        observed: 'not_run'
+      });
+
+      results.push({
+        attackId: 'deployed_restore_get_denial',
+        expected: 'HTTP restore GET denial: 1/1 PASS',
+        observed: 'HTTP restore GET denial: ' +
+          httpPassed + '/1 PASS'
+      });
+    } else {
+      results.push({
+        attackId: 'deployed_restore_api_denials',
+        expected: 'HTTP restore denial checks: 3/3 PASS',
+        observed: 'HTTP restore denial checks: ' +
+          httpPassed + '/3 PASS'
+      });
+    }
 
     return results;
   }
@@ -786,6 +809,18 @@ export async function runAttackChecks(config) {
     ];
     const results = [];
     for (const request of requests) {
+      if (
+        config.bundleReadOnly &&
+        !['GET', 'HEAD'].includes(request.method)
+      ) {
+        results.push({
+          attackId: request.attackId,
+          expected: 'HTTP 401, ?? ??? ??',
+          observed: 'not_run'
+        });
+        continue;
+      }
+
       const response = await fetch(new URL(request.path, app), {
         ...options,
         method: request.method,
