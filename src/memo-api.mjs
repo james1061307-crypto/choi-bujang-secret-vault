@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { protectDeviceRoute } from './device-guard.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { createLoginVerifier } from './verify-login.mjs';
 import config from '../aleph.config.json' with { type: 'json' };
@@ -309,6 +310,26 @@ export function createMemoHandlers({
 }
 
 const handlers = createMemoHandlers();
-export const collectionHandler = handlers.collection;
-export const itemHandler = handlers.item;
-export const noticeAdminHandler = handlers.noticeAdmin;
+export const collectionHandler = protectDeviceRoute(
+  handlers.collection, {
+    methods: ['GET', 'POST'],
+    path: '/api/memos',
+    resourceId: 'memo.collection'
+  }
+);
+
+export const itemHandler = protectDeviceRoute(
+  handlers.item, {
+    methods: ['GET', 'PUT', 'DELETE'],
+    path: '/api/memos/:id',
+    resourceId: 'memo.item'
+  }
+);
+
+export const noticeAdminHandler = protectDeviceRoute(
+  handlers.noticeAdmin, {
+    methods: ['PUT'],
+    path: '/api/admin/training-memos/:id',
+    resourceId: 'class.notice.admin'
+  }
+);

@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { protectDeviceRoute } from '../src/device-guard.mjs';
 import { createLoginVerifier } from '../src/verify-login.mjs';
 import config from '../aleph.config.json' with { type: 'json' };
 
@@ -11,7 +12,7 @@ function getLoginVerifier(supabaseSecretKey) {
   return verifyLoginAuthorization;
 }
 
-export default async function handler(request, response) {
+async function handler(request, response) {
   response.setHeader('X-Resource-Id', 'class.notice');
   response.setHeader('Cache-Control', 'no-store');
 
@@ -66,3 +67,9 @@ export default async function handler(request, response) {
   }
   return response.status(200).json({ notes: data });
 }
+
+export default protectDeviceRoute(handler, {
+  methods: ['GET'],
+  path: '/api/training-memos',
+  resourceId: 'class.notice'
+});

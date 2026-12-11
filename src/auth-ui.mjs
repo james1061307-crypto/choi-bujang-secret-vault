@@ -1,3 +1,4 @@
+import { createDeviceSession, deviceAction } from './device-ui.mjs';
 import { createClient } from '@supabase/supabase-js';
 
 const SUPABASE_URL = 'https://bdjcehbhptrbzefwgtrh.supabase.co';
@@ -294,8 +295,77 @@ export async function mountAuthUI(client, elements, onSessionChange = () => {}) 
 }
 
 if (typeof document !== 'undefined') {
-  const client = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+  // Remove the old persisted session without reading or logging it.
+  try {
+    localStorage.removeItem(
+      'sb-bdjcehbhptrbzefwgtrh-auth-token'
+    );
+  } catch {}
+
+  const client = createClient(
+    SUPABASE_URL,
+    SUPABASE_PUBLISHABLE_KEY,
+    {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: true,
+        detectSessionInUrl: false
+      }
+    }
+  );
+
   const list = document.querySelector('#notes');
+  const shared = document.querySelector('#shared-memos');
+
+  const status = document.querySelector('#device-status');
+  const idLabel = document.querySelector('#device-id');
+  const requestButton = document.querySelector('#device-request');
+  const checkButton = document.querySelector('#device-check');
+
+  let session = null;
+  let device = null;
+  let approved = false;
+  let busy = false;
+  let generation = 0;
+
+  function updateButtons() {
+    requestButton.disabled =
+      !session?.access_token || busy || !navigator.onLine;
+
+    checkButton.disabled =
+      !session?.access_token || !device ||
+      busy || !navigator.onLine;
+  }
+
+  async function protectedFetch(path, options) {
+    if (!approved || !device || !navigator.onLine) {
+      throw new Error('기기 승인이 필요합니다.');
+    }
+
+    const current = generation;
+    const signer = device;
+
+    const response = await signer.signedFetch(
+      path,
+      options
+    );
+
+    if (
+      current !== generation ||
+      !approved ||
+      signer !== device
+    ) {
+      throw new Error('접속 상태가 변경되었습니다.');
+    }
+
+    if ([401, 403].includes(response.status)) {
+      lock('서버에서 접근을 거부했습니다. 승인을 다시 확인하세요.');
+      throw new Error('기기 또는 로그인 검증 실패');
+    }
+
+    return response;
+  }
+
   const memoManager = createMemoManager({
     section: document.querySelector('#personal-memos'),
     form: document.querySelector('#memo-form'),
@@ -304,18 +374,190 @@ if (typeof document !== 'undefined') {
     submitButton: document.querySelector('#memo-submit'),
     cancelButton: document.querySelector('#memo-cancel'),
     status: document.querySelector('#memo-status'),
-    list: document.querySelector('#personal-notes'),
+    list: document.querySelector('#personal-notes')
+  }, protectedFetch);
+
+  function lock(message) {
+    approved = false;
+    generation++;
+
+    shared.hidden = true;
+    list.replaceChildren();
+
+    void memoManager(null);
+
+    status.textContent = message;
+    updateButtons();
+  }
+
+  function onSessionChange(next) {
+    if (
+      (next?.access_token ?? null) ===
+      (session?.access_token ?? null)
+    ) return;
+
+    const sameUser =
+      next?.user?.id &&
+      next.user.id === session?.user?.id;
+
+    session = next ?? null;
+
+    if (!sameUser) {
+      device = null;
+      idLabel.textContent = '';
+    }
+
+    lock(
+      session?.access_token
+        ? '기기 승인이 필요합니다.'
+        : '로그인 후 기기 승인을 요청하세요.'
+    );
+  }
+
+  requestButton.addEventListener('click', async () => {
+    if (busy || !session?.access_token) return;
+
+    busy = true;
+    lock('기기 승인 요청 중입니다.');
+
+    const current = generation;
+
+    try {
+      const signer = device ??
+        await createDeviceSession();
+
+      if (current !== generation) return;
+
+      device = signer;
+
+      const result = await deviceAction(session, {
+        action: 'request',
+        publicKey: signer.publicKey
+      });
+
+      if (current !== generation) return;
+
+      if (result.deviceId !== signer.deviceId) {
+        throw new Error('DEVICE_ID_MISMATCH');
+      }
+
+      idLabel.textContent =
+        '기기 등록 ID: ' + result.deviceId;
+
+      if (result.status === 'pending') {
+        status.textContent =
+          '승인 대기 중 — 관리자의 승인이 필요합니다.';
+      } else if (result.status === 'approved') {
+        status.textContent =
+          '서버 승인 확인 — 승인 결과 확인 버튼을 누르세요.';
+      } else {
+        device = null;
+        idLabel.textContent = '';
+        status.textContent =
+          '만료 또는 승인 취소 상태입니다. 다시 요청하세요.';
+      }
+    } catch {
+      if (current === generation) {
+        lock('기기 승인 요청에 실패했습니다.');
+      }
+    } finally {
+      busy = false;
+      updateButtons();
+    }
   });
-  let lastAccessToken;
-  let hasSessionState = false;
-  const onSessionChange = (session) => {
-    const accessToken = session?.access_token ?? null;
-    if (hasSessionState && accessToken === lastAccessToken) return;
-    hasSessionState = true;
-    lastAccessToken = accessToken;
-    void loadMemos(session, list);
-    void memoManager(session);
-  };
+
+  checkButton.addEventListener('click', async () => {
+    if (busy || !device || !session?.access_token) return;
+
+    busy = true;
+    lock('서버의 기기 승인 결과를 확인하고 있습니다.');
+
+    const current = generation;
+    const signer = device;
+
+    try {
+      const result = await deviceAction(session, {
+        action: 'status',
+        deviceId: signer.deviceId
+      });
+
+      if (current !== generation) return;
+
+      if (result.deviceId !== signer.deviceId) {
+        throw new Error('DEVICE_ID_MISMATCH');
+      }
+
+      if (result.status !== 'approved') {
+        if (['expired', 'revoked'].includes(result.status)) {
+          device = null;
+          idLabel.textContent = '';
+        }
+
+        status.textContent =
+          '승인되지 않은 기기입니다. 자료 접근이 거부됩니다.';
+        return;
+      }
+
+      const proof = await deviceAction(
+        session,
+        { action: 'confirm' },
+        signer.signedFetch
+      );
+
+      if (current !== generation) return;
+
+      if (
+        proof.status !== 'approved' ||
+        proof.verified !== true
+      ) {
+        throw new Error('DEVICE_VERIFICATION_FAILED');
+      }
+
+      approved = true;
+      status.textContent =
+        '서버 기기 승인 및 요청 서명 검증 완료';
+
+      const temporaryList = document.createElement('ul');
+
+      await loadMemos(
+        session,
+        temporaryList,
+        protectedFetch
+      );
+
+      if (current !== generation || !approved) return;
+
+      list.replaceChildren(
+        ...Array.from(temporaryList.children)
+      );
+
+      shared.hidden = false;
+
+      await memoManager(session);
+    } catch {
+      if (current === generation) {
+        lock('기기 검증 실패 — 보호 자료 접근 거부');
+      }
+    } finally {
+      busy = false;
+      updateButtons();
+    }
+  });
+
+  window.addEventListener('offline', () => {
+    lock('오프라인 상태 — 보호 자료 접근이 잠겼습니다.');
+  });
+
+  window.addEventListener('online', () => {
+    lock('다시 연결되었습니다. 기기 승인을 확인하세요.');
+  });
+
+  window.addEventListener('pagehide', () => {
+    lock('접속이 종료되었습니다.');
+  });
+
+  lock('로그인 후 기기 승인을 요청하세요.');
+
   void mountAuthUI(client, {
     form: document.querySelector('#auth-form'),
     email: document.querySelector('#auth-email'),
@@ -323,6 +565,6 @@ if (typeof document !== 'undefined') {
     loginButton: document.querySelector('#login-button'),
     logoutButton: document.querySelector('#logout-button'),
     status: document.querySelector('#auth-status'),
-    error: document.querySelector('#auth-error'),
+    error: document.querySelector('#auth-error')
   }, onSessionChange);
 }

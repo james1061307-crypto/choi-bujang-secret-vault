@@ -14,6 +14,158 @@ export async function runAttackChecks(config) {
 
 
 
+
+  if (config.step === 11) {
+    const previous = await runAttackChecks({
+      ...config,
+      step: 10
+    });
+
+    const groupedIds = new Set([
+      'local_registered_device',
+      'local_unregistered_device',
+      'local_missing_device_registration',
+      'local_previous_policy_detection_summary'
+    ]);
+
+    const grouped = previous.filter(
+      item => groupedIds.has(item.attackId)
+    );
+
+    if (grouped.length !== 4) {
+      throw new Error('previous_checks_missing');
+    }
+
+    const results = previous.filter(
+      item => !groupedIds.has(item.attackId)
+    );
+
+    const passed = grouped.filter(
+      item => item.expected === item.observed
+    ).length;
+
+    results.push({
+      attackId: 'local_previous_device_policy_summary',
+      expected: 'Previous local checks: 4/4 PASS',
+      observed: 'Previous local checks: ' +
+        passed + '/4 PASS'
+    });
+
+    const { spawnSync } =
+      await import('node:child_process');
+
+    const tests = [
+      'test/device-security.test.mjs',
+      'test/device-ui.test.mjs',
+      'test/device-guard.test.mjs'
+    ];
+
+    let suitesPassed = 0;
+
+    for (const file of tests) {
+      const result = spawnSync(
+        process.execPath,
+        ['--test', file],
+        {
+          cwd: new URL('../', import.meta.url),
+          encoding: 'utf8',
+          timeout: 30000,
+          windowsHide: true
+        }
+      );
+
+      if (result.status === 0) suitesPassed++;
+    }
+
+    results.push({
+      attackId: 'local_device_signature_security',
+      expected: 'Local device suites: 3/3 PASS',
+      observed: 'Local device suites: ' +
+        suitesPassed + '/3 PASS'
+    });
+
+    let manifestPassed = false;
+
+    try {
+      const response = await fetch(
+        new URL('/manifest.webmanifest', app),
+        {
+          redirect: 'error',
+          signal: AbortSignal.timeout(10000)
+        }
+      );
+
+      const manifest = await response.json();
+
+      manifestPassed =
+        response.ok &&
+        typeof manifest.name === 'string' &&
+        manifest.display === 'standalone' &&
+        manifest.start_url === '/' &&
+        manifest.scope === '/' &&
+        Array.isArray(manifest.icons) &&
+        ['192x192', '512x512'].every(size =>
+          manifest.icons.some(icon =>
+            icon.sizes === size &&
+            typeof icon.src === 'string' &&
+            icon.src.startsWith('/icons/')
+          )
+        );
+    } catch {}
+
+    results.push({
+      attackId: 'deployed_pwa_manifest',
+      expected: 'HTTP PWA manifest: PASS',
+      observed: manifestPassed
+        ? 'HTTP PWA manifest: PASS'
+        : 'HTTP PWA manifest: FAIL'
+    });
+
+    let denied = 0;
+
+    for (const authorization of [null, 'Bearer invalid']) {
+      try {
+        const headers = {
+          'Content-Type': 'application/json'
+        };
+
+        if (authorization) {
+          headers.Authorization = authorization;
+        }
+
+        const response = await fetch(
+          new URL('/api/device', app),
+          {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              action: 'request'
+            }),
+            redirect: 'error',
+            signal: AbortSignal.timeout(10000)
+          }
+        );
+
+        const body = await response.json();
+
+        if (
+          response.status === 401 &&
+          body?.error === 'UNAUTHORIZED' &&
+          Object.keys(body).length === 1
+        ) denied++;
+      } catch {}
+    }
+
+    results.push({
+      attackId: 'deployed_device_auth_denials',
+      expected: 'HTTP device denials: 2/2 PASS',
+      observed: 'HTTP device denials: ' +
+        denied + '/2 PASS'
+    });
+
+    return results;
+  }
+
   if (config.step === 10) {
     const previous = await runAttackChecks({
       ...config,

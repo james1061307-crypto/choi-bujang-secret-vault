@@ -1,4 +1,5 @@
 ﻿import { createClient } from '@supabase/supabase-js';
+import { protectDeviceRoute } from './device-guard.mjs';
 import { createLoginVerifier } from './verify-login.mjs';
 import config from '../aleph.config.json' with { type: 'json' };
 
@@ -157,4 +158,10 @@ export function createRestoreHandler({
   };
 }
 
-export const restoreHandler = createRestoreHandler();
+export const restoreHandler = protectDeviceRoute(
+  createRestoreHandler(), {
+    methods: ['POST'],
+    path: '/api/restore-memo',
+    resourceId: 'memo.restore'
+  }
+);

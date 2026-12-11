@@ -5,6 +5,7 @@
   "allowedNew": [
     "api/admin/training-memos/[id].js",
     "api/ai.js",
+    "api/device.js",
     "api/memos.js",
     "api/memos/[id].js",
     "api/restore-memo.js",
