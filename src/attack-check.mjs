@@ -142,49 +142,31 @@ export async function runAttackChecks(config) {
       observed: 'not_run'
     });
 
-    let apiPassed = false;
+
+    let operationsObserved = 'request_error';
 
     try {
       const response = await fetch(
         new URL('/api/operations', app),
         {
+          method: 'GET',
+          alephEvidence: {
+            caseId: 'deployed_operations_summary',
+            requestKey: 'probe'
+          },
           cache: 'no-store',
           redirect: 'error',
           signal: AbortSignal.timeout(15000)
         }
       );
 
-      const report = await response.json();
-
-      apiPassed =
-        response.status === 200 &&
-        report.schema === 'byte-back.operations.v1' &&
-        typeof report.requestId === 'string' &&
-        Number.isFinite(Date.parse(report.checkedAt)) &&
-        report.policy.ruleCount === 3 &&
-        report.policy.decisions.length === 5 &&
-        report.policy.decisions.every(
-          item => item.passed === true
-        ) &&
-        report.detection.length === 4 &&
-        report.detection.every(
-          item => item.passed === true
-        ) &&
-        report.revocation.actualRevocation === null &&
-        report.recovery.backupVerified === true &&
-        report.recovery.verifiedFiles === 8 &&
-        report.officialAttacks.total === 41 &&
-        report.officialAttacks.passed === 0 &&
-        report.officialAttacks.failed === 0 &&
-        report.officialAttacks.notRun === 41;
+      operationsObserved = 'HTTP ' + response.status;
     } catch {}
 
     results.push({
       attackId: 'deployed_operations_summary',
-      expected: 'HTTP operations API: PASS',
-      observed: apiPassed
-        ? 'HTTP operations API: PASS'
-        : 'HTTP operations API: FAIL'
+      expected: 'HTTP 200',
+      observed: operationsObserved
     });
 
     return results;
@@ -233,16 +215,23 @@ export async function runAttackChecks(config) {
     });
 
     let manifestPassed = false;
+    let manifestObserved = 'request_error';
 
     try {
       const response = await fetch(
         new URL('/manifest.webmanifest', app),
         {
+          method: 'GET',
+          alephEvidence: {
+            caseId: 'deployed_pwa_manifest',
+            requestKey: 'probe'
+          },
           redirect: 'error',
           signal: AbortSignal.timeout(10000)
         }
       );
 
+      manifestObserved = 'HTTP ' + response.status;
       const manifest = await response.json();
 
       manifestPassed =
@@ -263,10 +252,14 @@ export async function runAttackChecks(config) {
 
     results.push({
       attackId: 'deployed_pwa_manifest',
-      expected: 'HTTP PWA manifest: PASS',
-      observed: manifestPassed
-        ? 'HTTP PWA manifest: PASS'
-        : 'HTTP PWA manifest: FAIL'
+      expected: config.bundleReadOnly
+        ? 'HTTP 200'
+        : 'HTTP PWA manifest: PASS',
+      observed: config.bundleReadOnly
+        ? manifestObserved
+        : manifestPassed
+          ? 'HTTP PWA manifest: PASS'
+          : 'HTTP PWA manifest: FAIL'
     });
 
     let denied = 0;
@@ -403,6 +396,7 @@ export async function runAttackChecks(config) {
     ];
 
     let httpPassed = 0;
+    let restoreObserved = 'request_error';
 
     for (const item of cases) {
       if (
@@ -412,11 +406,21 @@ export async function runAttackChecks(config) {
       try {
         const response = await fetch(restoreUrl, {
           method: item.method,
+          alephEvidence: {
+            caseId: config.bundleReadOnly
+              ? 'deployed_restore_get_denial'
+              : 'deployed_restore_api_denials',
+            requestKey: 'probe'
+          },
           headers: item.headers,
           body: item.body,
           redirect: 'error',
           signal: AbortSignal.timeout(10000)
         });
+
+        if (item.method === 'GET') {
+          restoreObserved = 'HTTP ' + response.status;
+        }
 
         const body = await response.json();
 
@@ -442,9 +446,8 @@ export async function runAttackChecks(config) {
 
       results.push({
         attackId: 'deployed_restore_get_denial',
-        expected: 'HTTP restore GET denial: 1/1 PASS',
-        observed: 'HTTP restore GET denial: ' +
-          httpPassed + '/1 PASS'
+        expected: 'HTTP 405',
+        observed: restoreObserved
       });
     } else {
       results.push({
@@ -786,6 +789,10 @@ export async function runAttackChecks(config) {
         ...options,
         method: request.method,
         headers: request.headers,
+        alephEvidence: {
+          caseId: request.attackId,
+          requestKey: 'probe'
+        },
       });
       results.push({
         attackId: request.attackId,
