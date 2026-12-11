@@ -12,3 +12,4 @@ xdr/alerts.log
 /public/xdr/web-injection/result.json
 /public/xdr/known-cve/result.json
 /public/xdr/persistence/result.json
+/public/xdr/privilege/result.json

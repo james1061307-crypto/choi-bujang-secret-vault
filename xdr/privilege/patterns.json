@@ -1,0 +1,79 @@
+[
+  {
+    "name": "suspicious_admin_group_addition",
+    "condition": "Administrator group addition with remote or otherwise suspicious account context",
+    "confidence": 0.96,
+    "basis": "MITRE ATT&CK T1098.007 and T1078: unauthorized privileged group membership and account abuse.",
+    "reference": "https://attack.mitre.org/techniques/T1098/007/"
+  },
+  {
+    "name": "escalation_followed_by_command",
+    "condition": "Newly acquired administrator privileges followed by privileged command execution",
+    "confidence": 0.98,
+    "basis": "MITRE ATT&CK T1068 and T1078: suspicious elevated execution and abuse of account privileges.",
+    "reference": "https://attack.mitre.org/techniques/T1068/"
+  },
+  {
+    "name": "anomalous_privileged_execution",
+    "condition": "Privileged command execution combined with unusual time and unfamiliar source address",
+    "confidence": 0.95,
+    "basis": "MITRE ATT&CK T1078: anomalous time and source context may indicate valid account abuse.",
+    "reference": "https://attack.mitre.org/techniques/T1078/"
+  },
+  {
+    "name": "mass_admin_group_addition",
+    "condition": "Multiple accounts added to a privileged group from the same source in a suspicious event",
+    "confidence": 0.99,
+    "basis": "MITRE ATT&CK T1098.007: suspicious additions of accounts to privileged groups.",
+    "reference": "https://attack.mitre.org/techniques/T1098/007/"
+  },
+  {
+    "name": "unexpected_session_elevation",
+    "condition": "Session privilege changes to administrator with an unfamiliar source address",
+    "confidence": 0.97,
+    "basis": "MITRE ATT&CK T1068 and T1078: unexpected elevation and anomalous privileged account activity.",
+    "reference": "https://attack.mitre.org/techniques/T1068/"
+  },
+  {
+    "name": "cross_account_privilege_abuse",
+    "condition": "Suspicious administrator command execution using another account's privileges",
+    "confidence": 0.98,
+    "basis": "MITRE ATT&CK T1078: misuse of existing account privileges.",
+    "reference": "https://attack.mitre.org/techniques/T1078/"
+  },
+  {
+    "name": "rapid_privilege_reacquisition",
+    "condition": "Recently removed administrator privileges are rapidly reacquired",
+    "confidence": 0.96,
+    "basis": "MITRE ATT&CK T1098.007: repeated suspicious manipulation of privileged group membership.",
+    "reference": "https://attack.mitre.org/techniques/T1098/007/"
+  },
+  {
+    "name": "uncertain_privilege_escalation",
+    "condition": "Privilege elevation attempt with cancellation or insufficient evidence of successful privileged execution",
+    "confidence": 0.65,
+    "basis": "MITRE ATT&CK T1068: possible elevation activity requires investigation before enforcement.",
+    "reference": "https://attack.mitre.org/techniques/T1068/"
+  },
+  {
+    "name": "uncertain_group_change",
+    "condition": "Account or group activity without confirmed unauthorized administrator membership",
+    "confidence": 0.60,
+    "basis": "MITRE ATT&CK T1098.007: group changes require contextual verification to distinguish legitimate administration.",
+    "reference": "https://attack.mitre.org/techniques/T1098/007/"
+  },
+  {
+    "name": "uncertain_admin_command",
+    "condition": "Isolated or failed administrator command without corroborating attack evidence",
+    "confidence": 0.55,
+    "basis": "MITRE ATT&CK T1078: privileged account activity alone does not establish account compromise.",
+    "reference": "https://attack.mitre.org/techniques/T1078/"
+  },
+  {
+    "name": "insufficient_privilege_evidence",
+    "condition": "Routine account activity or insufficient evidence of privilege escalation",
+    "confidence": 0.20,
+    "basis": "MITRE ATT&CK T1068 and T1078: ordinary account activity is not proof of malicious elevation.",
+    "reference": "https://attack.mitre.org/techniques/T1078/"
+  }
+]
