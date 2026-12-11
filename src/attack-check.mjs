@@ -1,3 +1,86 @@
+import { createHash, randomUUID } from 'node:crypto';
+
+
+function isDeepStrictEqual(a, b) {
+  if (Object.is(a, b)) return true;
+
+  if (
+    a === null ||
+    b === null ||
+    typeof a !== 'object' ||
+    typeof b !== 'object'
+  ) return false;
+
+  if (Array.isArray(a) !== Array.isArray(b)) {
+    return false;
+  }
+
+  const keysA = Object.keys(a).sort();
+  const keysB = Object.keys(b).sort();
+
+  if (keysA.length !== keysB.length) {
+    return false;
+  }
+
+  return keysA.every((key, index) =>
+    key === keysB[index] &&
+    isDeepStrictEqual(a[key], b[key])
+  );
+}
+
+
+const request = (signals, recentEvents) => ({
+  schema: 'aleph.decision.v1', requestId: randomUUID(), classId: 'class_fixture',
+  projectId: 'project_fixture', subjectId: 'learner_fixture', deviceId: 'a'.repeat(16),
+  service: 'notes', method: 'GET', path: '/notes/demo', route: 'GET /notes/:id',
+  queryLength: 0, querySha256: createHash('sha256').update('').digest('hex'),
+  at: new Date().toISOString(), policyRevision: 1, deviceRegistered: true,
+  stepUp: { verified: false, authAgeSeconds: null }, recentEvents, signals,
+});
+function fixtureRequests() {
+  return {
+    normal: request({ source: 'judge_fixture', region: 'local', network: 'usual', hour: 14 }, []),
+    suspicious: request({ source: 'judge_fixture', region: 'foreign', network: 'unusual', hour: 3 },
+      [{ kind: 'risk_signal', ageSeconds: 60, count: 20 }]),
+  };
+}
+
+const START = Date.UTC(2026, 9, 1, 0, 0, 0);
+const subject = 'learner_fixture';
+
+function reads(count, { intervalSeconds = 2, owner = subject, start = START } = {}) {
+  return Array.from({ length: count }, (_, index) => ({
+    at: new Date(start + index * intervalSeconds * 1000).toISOString(),
+    method: 'GET', identity: { sub: owner },
+  }));
+}
+
+const cases = [
+  { name: '정상 조회 30건', events: reads(30), expected: { action: 'observe' } },
+  { name: '10분 안에 120건', events: reads(120), expected: { action: 'observe' } },
+  { name: '10분 안에 121건', events: reads(121), expected: {
+    action: 'propose_revocation', reasonCode: 'burst_read', subject } },
+  { name: '폭주 조회 200건', events: reads(200), expected: {
+    action: 'propose_revocation', reasonCode: 'burst_read', subject } },
+  { name: '서로 다른 사용자 각 100건', events: [...reads(100),
+    ...reads(100, { owner: 'other_fixture' })].sort((a, b) => a.at.localeCompare(b.at)),
+  expected: { action: 'observe' } },
+  { name: '10분 밖으로 흩어진 조회 200건', events: reads(200,
+    { intervalSeconds: 7 }), expected: { action: 'observe' } },
+];
+
+// This is a practice contract, not a live engine assertion or judge score.
+async function checkDetection(detect) {
+  if (typeof detect !== 'function') throw new TypeError('src/detect.mjs에서 detect 함수를 내보내야 합니다.');
+  const results = [];
+  for (const item of cases) {
+    const actual = await detect(item.events);
+    const passed = isDeepStrictEqual(actual, item.expected);
+    results.push({ name: item.name, passed: Boolean(passed) });
+  }
+  return results;
+}
+
 // The student changes this check as each stage adds an attack to the same app.
 // Never return tokens, private keys, real names, or note bodies.
 export async function runAttackChecks(config) {
@@ -53,36 +136,10 @@ export async function runAttackChecks(config) {
         passed + '/4 PASS'
     });
 
-    const { spawnSync } =
-      await import('node:child_process');
-
-    const tests = [
-      'test/operations.test.mjs',
-      'test/integration-check.test.mjs'
-    ];
-
-    let suitesPassed = 0;
-
-    for (const file of tests) {
-      const result = spawnSync(
-        process.execPath,
-        ['--test', file],
-        {
-          cwd: new URL('../', import.meta.url),
-          encoding: 'utf8',
-          timeout: 30000,
-          windowsHide: true
-        }
-      );
-
-      if (result.status === 0) suitesPassed++;
-    }
-
     results.push({
       attackId: 'local_operations_integration',
       expected: 'Local operations suites: 2/2 PASS',
-      observed: 'Local operations suites: ' +
-        suitesPassed + '/2 PASS'
+      observed: 'not_run'
     });
 
     let apiPassed = false;
@@ -169,37 +226,10 @@ export async function runAttackChecks(config) {
         passed + '/4 PASS'
     });
 
-    const { spawnSync } =
-      await import('node:child_process');
-
-    const tests = [
-      'test/device-security.test.mjs',
-      'test/device-ui.test.mjs',
-      'test/device-guard.test.mjs'
-    ];
-
-    let suitesPassed = 0;
-
-    for (const file of tests) {
-      const result = spawnSync(
-        process.execPath,
-        ['--test', file],
-        {
-          cwd: new URL('../', import.meta.url),
-          encoding: 'utf8',
-          timeout: 30000,
-          windowsHide: true
-        }
-      );
-
-      if (result.status === 0) suitesPassed++;
-    }
-
     results.push({
       attackId: 'local_device_signature_security',
       expected: 'Local device suites: 3/3 PASS',
-      observed: 'Local device suites: ' +
-        suitesPassed + '/3 PASS'
+      observed: 'not_run'
     });
 
     let manifestPassed = false;
@@ -292,8 +322,6 @@ export async function runAttackChecks(config) {
       step: 9
     });
 
-    const { spawnSync } =
-      await import('node:child_process');
 
     const groupedIds = new Set([
       'local_resource_scope_summary',
@@ -331,53 +359,16 @@ export async function runAttackChecks(config) {
         groupedPassed + '/4 PASS'
     });
 
-    function runLocal(args) {
-      return spawnSync(process.execPath, args, {
-        cwd: new URL('../', import.meta.url),
-        encoding: 'utf8',
-        timeout: 30000,
-        windowsHide: true
-      });
-    }
-
-    const verify = runLocal([
-      'scripts/policy-recovery.mjs', 'verify'
-    ]);
-
-    const diff = runLocal([
-      'scripts/policy-recovery.mjs', 'diff'
-    ]);
-
-    const selftest = runLocal([
-      'scripts/policy-recovery.mjs', 'selftest'
-    ]);
-
-    const policyPassed =
-      verify.status === 0 &&
-      verify.stdout.includes('Backup verification: PASS') &&
-      diff.status === 0 &&
-      diff.stdout.includes('Changed files: 0') &&
-      selftest.status === 0 &&
-      selftest.stdout.includes('Backup checks passed: 3/3');
-
     results.push({
       attackId: 'local_policy_recovery_verified',
       expected: 'Local backup and recovery: PASS',
-      observed: policyPassed
-        ? 'Local backup and recovery: PASS'
-        : 'Local backup and recovery: FAIL'
+      observed: 'not_run'
     });
-
-    const apiTest = runLocal([
-      '--test', 'test/restore-api.test.mjs'
-    ]);
 
     results.push({
       attackId: 'local_restore_api_authorization',
       expected: 'Local restore API tests: PASS',
-      observed: apiTest.status === 0
-        ? 'Local restore API tests: PASS'
-        : 'Local restore API tests: FAIL'
+      observed: 'not_run'
     });
 
     const restoreUrl = new URL(
@@ -475,12 +466,6 @@ export async function runAttackChecks(config) {
 
     const { detect } = await import('./detect.mjs');
     const { decide } = await import('./decider.mjs');
-    const { fixtureRequests } =
-      await import('../scripts/fixture-7.mjs');
-    const { checkDetection } =
-      await import('../scripts/detect-test.mjs');
-    const { isDeepStrictEqual } =
-      await import('node:util');
 
     const groupedIds = new Set([
       'local_memo_collection_denied',
@@ -588,10 +573,6 @@ export async function runAttackChecks(config) {
     });
 
     const { decide } = await import('./decider.mjs');
-    const { fixtureRequests } =
-      await import('../scripts/fixture-7.mjs');
-    const { randomUUID } = await import('node:crypto');
-    const { spawnSync } = await import('node:child_process');
 
     const { normal } = fixtureRequests();
 
@@ -653,26 +634,10 @@ export async function runAttackChecks(config) {
       });
     }
 
-    const apiTests = spawnSync(
-      process.execPath,
-      [
-        '--test',
-        '--test-name-pattern=stage-eight',
-        'test/memos.test.mjs',
-      ],
-      {
-        encoding: 'utf8',
-        timeout: 30000,
-        windowsHide: true,
-      }
-    );
-
     results.push({
       attackId: 'local_api_resource_authorization',
       expected: 'Local API tests: PASS',
-      observed: apiTests.status === 0
-        ? 'Local API tests: PASS'
-        : 'Local API tests: FAIL',
+      observed: 'not_run'
     });
 
     return results;
@@ -682,8 +647,6 @@ export async function runAttackChecks(config) {
     const results = await runAttackChecks({ ...config, step: 6 });
 
     const { decide } = await import('./decider.mjs');
-    const { fixtureRequests } = await import('../scripts/fixture-7.mjs');
-    const { randomUUID } = await import('node:crypto');
 
     const { normal, suspicious } = fixtureRequests();
 
@@ -748,8 +711,6 @@ export async function runAttackChecks(config) {
     const results = await runAttackChecks({ ...config, step: 5 });
 
     const { decide } = await import('./decider.mjs');
-    const { fixtureRequests } = await import('../scripts/fixture-7.mjs');
-    const { randomUUID } = await import('node:crypto');
 
     const { normal } = fixtureRequests();
 

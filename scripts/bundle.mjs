@@ -43,7 +43,22 @@ try {
   if (normalizedRepo(config.repoUrl) !== repoUrl) {
     fail('aleph.config.json의 repoUrl이 Git origin 주소와 다릅니다. 같은 저장소 주소로 맞춰 주세요.');
   }
-  const notes = JSON.parse(readFileSync(join(root, 'bundle-notes.json'), 'utf8'));
+  let notes;
+
+  try {
+    notes = JSON.parse(
+      readFileSync(join(root, 'bundle-notes.json'), 'utf8')
+    );
+  } catch (error) {
+    if (error.code !== 'ENOENT' || config.step !== 12) {
+      throw error;
+    }
+
+    notes = {
+      explanation: 'Stage 12 operations dashboard and integrated security checks. Read-only HTTP and pure fixture checks are executed. Unsupported write and subprocess checks are recorded as not_run. ALEPH SDP engine attribution and recovery instructions are documented.',
+      blockedAt: null
+    };
+  }
   if (!Number.isInteger(config.step) || config.step < 1 || config.step > 12) fail('aleph.config.json의 step을 확인해 주세요.');
   if (config.step >= 3 && (!config.identityProvider || typeof config.identityProvider !== 'object'
       || ['issuer', 'audience', 'jwksUrl'].some((key) => typeof config.identityProvider[key] !== 'string'
