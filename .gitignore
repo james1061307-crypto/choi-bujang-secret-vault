@@ -13,3 +13,4 @@ xdr/alerts.log
 /public/xdr/known-cve/result.json
 /public/xdr/persistence/result.json
 /public/xdr/privilege/result.json
+/public/xdr/exfiltration/result.json

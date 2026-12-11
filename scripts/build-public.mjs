@@ -60,6 +60,15 @@ await copyFile(
   resolve(root, 'public', 'xdr', 'privilege', 'result.json')
 );
 console.log('XDR-05 public result copied.');
+await mkdir(
+  resolve(root, 'public', 'xdr', 'exfiltration'),
+  { recursive: true }
+);
+await copyFile(
+  resolve(root, 'xdr', 'exfiltration', 'result.json'),
+  resolve(root, 'public', 'xdr', 'exfiltration', 'result.json')
+);
+console.log('XDR-06 public result copied.');
 await build({
   entryPoints: [resolve(root, 'src', 'auth-ui.mjs')],
   outfile: resolve(root, 'public', 'auth.js'),

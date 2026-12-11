@@ -863,3 +863,37 @@ npm run bundle
 
 로컬 가상 경보 시험 결과이며 공식 심판 점수와 구분한다.
 알림 로그와 비밀값은 공개 저장소에 포함하지 않는다.
+
+## XDR-06 자료 유출 공격 탐지
+
+- MITRE ATT&CK T1041, T1048 기반 탐지
+- 낯선 목적지로 비정상 대용량 자료 전송 탐지
+- 업무 시간 밖 압축 파일 반출 탐지
+- 반복 대용량 전송 및 비정상 포트 전송 탐지
+- 명령 통로를 통한 자료 유출 탐지
+- 자료실 전체 외부 복사 탐지
+- Wazuh 원본 경보 30건 처리
+- 경보 추출 30/30 및 원본 SHA-256 보존
+- 탐지 패턴 11개 및 독립 판단 모듈 구현
+- block 10건, alert 10건, record 10건
+- 추가 가상 경보 검증 11/11 통과
+- 정상 시험 이벤트 오탐 차단 0건
+- 목적지 차단 후보 10건 및 15분 만료 적용
+- 정상 이벤트 공유 목적지 보호
+- 정상 백업 및 동기화 보호
+- 잘못된 IP 및 IPv4-mapped IPv6 검사
+- 알림 로그의 민감 정보 필드 제외
+- 실제 ZTNA 차단 엔진 연동은 unconnected 상태
+- 기존 12단계 및 XDR-01~05 기능 보존
+
+### 실행 방법
+
+- node xdr/exfiltration/read-alerts.mjs
+- node xdr/exfiltration/respond.mjs
+- npm run xdr:run -- exfiltration
+- node --test test
+
+공개 결과 경로: /xdr/exfiltration/result.json
+
+로컬 가상 경보 시험 결과이며 공식 심판 점수와 구분한다.
+알림 로그와 비밀값은 공개 저장소에 포함하지 않는다.

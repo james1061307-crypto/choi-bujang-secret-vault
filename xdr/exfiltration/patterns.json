@@ -1,0 +1,79 @@
+[
+  {
+    "name": "large_transfer_unknown_destination",
+    "condition": "Large outbound data transfer to an unfamiliar destination",
+    "confidence": 0.97,
+    "basis": "MITRE ATT&CK T1048: unusual outbound data volume and unfamiliar destinations may indicate exfiltration.",
+    "reference": "https://attack.mitre.org/techniques/T1048/"
+  },
+  {
+    "name": "after_hours_archive_transfer",
+    "condition": "Archive files transferred to an unfamiliar destination outside normal working hours",
+    "confidence": 0.98,
+    "basis": "MITRE ATT&CK T1048: suspicious archive transfers over alternative communication channels.",
+    "reference": "https://attack.mitre.org/techniques/T1048/"
+  },
+  {
+    "name": "repeated_large_transfer",
+    "condition": "Repeated large transfers to the same destination with corroborating suspicious context",
+    "confidence": 0.96,
+    "basis": "MITRE ATT&CK T1041 and T1048: repeated anomalous outbound transfers may indicate data exfiltration.",
+    "reference": "https://attack.mitre.org/techniques/T1041/"
+  },
+  {
+    "name": "unusual_port_transfer",
+    "condition": "Substantial repeated data transmission through an unusual port",
+    "confidence": 0.95,
+    "basis": "MITRE ATT&CK T1048: unexpected communication channels combined with significant outbound data.",
+    "reference": "https://attack.mitre.org/techniques/T1048/"
+  },
+  {
+    "name": "bulk_repository_exfiltration",
+    "condition": "Large-scale copying of repository contents to an external destination in a short period",
+    "confidence": 0.99,
+    "basis": "MITRE ATT&CK T1041 and T1048: unusual bulk outbound transmission of collected information.",
+    "reference": "https://attack.mitre.org/techniques/T1041/"
+  },
+  {
+    "name": "command_channel_exfiltration",
+    "condition": "Repeated large file transmission over a command channel to an unfamiliar destination",
+    "confidence": 0.98,
+    "basis": "MITRE ATT&CK T1041: data exfiltration over an existing command and control channel.",
+    "reference": "https://attack.mitre.org/techniques/T1041/"
+  },
+  {
+    "name": "multiple_destination_archive_transfer",
+    "condition": "Large archive files transferred to multiple unfamiliar destinations",
+    "confidence": 0.97,
+    "basis": "MITRE ATT&CK T1048: unusual outbound archive transfers to unfamiliar destinations.",
+    "reference": "https://attack.mitre.org/techniques/T1048/"
+  },
+  {
+    "name": "uncertain_external_transfer",
+    "condition": "Small or moderate transfer to an unfamiliar destination or an unsuccessful transfer attempt",
+    "confidence": 0.60,
+    "basis": "MITRE ATT&CK T1048: unfamiliar destinations warrant investigation but do not alone establish exfiltration.",
+    "reference": "https://attack.mitre.org/techniques/T1048/"
+  },
+  {
+    "name": "uncertain_volume_anomaly",
+    "condition": "Isolated increase in transfer volume or file access without sufficient corroborating attack evidence",
+    "confidence": 0.65,
+    "basis": "MITRE ATT&CK T1041 and T1048: anomalous data volume requires contextual investigation.",
+    "reference": "https://attack.mitre.org/techniques/T1041/"
+  },
+  {
+    "name": "uncertain_archive_activity",
+    "condition": "Archive creation, partial transfer, possible backup or limited command-channel activity without confirmed bulk exfiltration",
+    "confidence": 0.55,
+    "basis": "MITRE ATT&CK T1041 and T1048: preparation or limited transmission alone does not establish successful exfiltration.",
+    "reference": "https://attack.mitre.org/techniques/T1048/"
+  },
+  {
+    "name": "insufficient_exfiltration_evidence",
+    "condition": "Routine application activity, normal synchronization or insufficient evidence of malicious outbound transfer",
+    "confidence": 0.20,
+    "basis": "MITRE ATT&CK T1041 and T1048: ordinary communication without corroborating signals is not proof of exfiltration.",
+    "reference": "https://attack.mitre.org/techniques/T1048/"
+  }
+]
