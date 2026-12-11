@@ -110,7 +110,15 @@ function allowsResource(request) {
       return false;
     }
 
-    const match = /^\/api\/memos\/([^/\\?#%]+)$/u.exec(path);
+    const judgePath = path.startsWith('/notes/');
+
+    if (judgePath && method !== 'GET') {
+      return false;
+    }
+
+    const match = judgePath
+      ? /^\/notes\/([^/\\?#%]+)$/u.exec(path)
+      : /^\/api\/memos\/([^/\\?#%]+)$/u.exec(path);
 
     if (!match) return false;
 
@@ -118,6 +126,10 @@ function allowsResource(request) {
 
     if (['.', '..', 'export'].includes(id)) {
       return false;
+    }
+
+    if (judgePath) {
+      return route === 'GET /notes/:id';
     }
 
     return route === method + ' /api/memos/:id';
