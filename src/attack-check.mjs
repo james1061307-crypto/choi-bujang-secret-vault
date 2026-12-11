@@ -169,7 +169,27 @@ export async function runAttackChecks(config) {
       observed: operationsObserved
     });
 
-    return results;
+    // Local fixtures have no judge HTTP evidence.
+    // Preserve their independent local tests.
+    const localOnlyIds = new Set([
+      'local_unregistered_verified',
+      'local_previous_device_policy_summary',
+      'local_previous_step_up_summary'
+    ]);
+
+    const localOnly = results.filter(
+      item => localOnlyIds.has(item.attackId)
+    );
+
+    if (localOnly.length !== 3) {
+      throw new Error('Local-only records mismatch');
+    }
+
+    return results.map(item =>
+      localOnlyIds.has(item.attackId)
+        ? { ...item, observed: 'not_run' }
+        : item
+    );
   }
 
   if (config.step === 11) {
