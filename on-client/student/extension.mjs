@@ -1329,6 +1329,224 @@ export function createStudentView() {
 
       return root;
     },
-    renderAction() { return '학생 구현 대기: 현재 사건·조치·실제 대상·사람 확인·ACK와 원천 효과·unknown을 구분하세요.'; },
+    renderAction({
+      status,
+      event,
+      actionId,
+      target,
+      receipt,
+      observation,
+      message,
+      confirmationExpiresAt,
+      error
+    } = {}) {
+      const root = document.createElement('section');
+
+      const add = (tag, text) => {
+        const node = document.createElement(tag);
+        node.textContent = String(text);
+        root.appendChild(node);
+        return node;
+      };
+
+      add('h3', '보안 조치 요청 및 원천 처리 결과');
+
+      add('p',
+        'AI 조치 제안, 사람 확인, 서버 접수 및 실제 효과 관측은 서로 다른 단계입니다.');
+
+      const showUnknown = () => {
+        add('p', '결과 불명(unknown)');
+        add('p', '성공이나 효과 없음으로 판단하지 마세요.');
+        add('p',
+          '조치를 다시 집행하지 말고 제공 화면의 원천 결과만 재조회 버튼을 사용하세요.');
+      };
+
+      const hasId = value =>
+        typeof value === 'string' && value.trim() !== '';
+
+      const addField = (label, value) => {
+        if (hasId(value) || Number.isSafeInteger(value)) {
+          add('p', label + ': ' + value);
+        }
+      };
+
+      // Render only the current input. Never retain previous action data.
+      if (status !== 'idle') {
+        const mismatchedReceipt =
+          (hasId(receipt?.eventId) &&
+            receipt.eventId !== event?.id) ||
+          (hasId(receipt?.actionId) &&
+            receipt.actionId !== actionId);
+
+        if (mismatchedReceipt) {
+          add('p',
+            '현재 사건 또는 조치와 서버 응답의 식별자가 일치하지 않습니다.');
+          showUnknown();
+          return root;
+        }
+
+        add('h4', '현재 사건 및 조치 정보');
+
+        if (hasId(event?.id)) {
+          root.setAttribute(
+            'data-student-action-event',
+            event.id
+          );
+
+          addField('사건 ID', event.id);
+        }
+
+        if (Array.isArray(event?.evidence)) {
+          const evidenceIds = event.evidence
+            .map(item => item?.id)
+            .filter(hasId);
+
+          if (evidenceIds.length > 0) {
+            add('p', '근거 ID: ' + evidenceIds.join(', '));
+          }
+        }
+
+        addField('조치 ID(actionId)', actionId);
+        addField('실제 대상 ID(target.id)', target?.id);
+        addField('대상 세대(generation)', target?.generation);
+
+        if (hasId(receipt?.requestId)) {
+          root.setAttribute(
+            'data-student-action-request',
+            receipt.requestId
+          );
+
+          addField('요청 ID(requestId)', receipt.requestId);
+        }
+
+        addField('처리 영수증 ID(receiptId)', receipt?.receiptId);
+        addField('응답 버전(version)', receipt?.version);
+
+        if (receipt?.replayed === true) {
+          add('p', '기존 응답 재전달(replayed: true)');
+          add('p',
+            '기존 응답의 재전달은 새로운 조치 집행을 의미하지 않습니다.');
+        } else if (receipt?.replayed === false) {
+          add('p', '응답 재전달 여부(replayed: false)');
+        }
+
+        if (receipt?.superseded === true) {
+          add('p',
+            '이전 조회 결과는 최신 결과를 대신하지 않습니다(superseded).');
+          showUnknown();
+          return root;
+        }
+      }
+
+      add('h4', '현재 처리 상태');
+
+      switch (status) {
+        case 'idle':
+          add('p', '아직 미실행(idle)');
+          add('p', 'AI 조치 제안만으로 조치가 실행되지는 않습니다.');
+
+          if (message) {
+            add('p', message);
+          }
+
+          add('p',
+            '연동 시스템이 지원하는 조치가 없으면 조치 준비 버튼이 표시되지 않는 것이 정상입니다.');
+          break;
+
+        case 'loading':
+          add('p', '조치 준비 또는 원천 결과 조회 중(loading)');
+          add('p', '현재 처리 결과는 아직 확인되지 않았습니다.');
+
+          if (message) {
+            add('p', message);
+          }
+          break;
+
+        case 'prepared':
+          add('p', '준비됨·미실행(prepared)');
+          add('p',
+            '실제 대상과 조치 내용을 확인한 후 별도의 사람 확인이 필요합니다.');
+
+          if (confirmationExpiresAt) {
+            add('p', '사람 확인 기한: ' + confirmationExpiresAt);
+          } else {
+            add('p', '사람 확인 기한: 확인 불가');
+          }
+
+          add('p',
+            '제공 화면의 대상과 조치를 확인했으며 집행합니다 버튼을 사용하세요.');
+          break;
+
+        case 'executing':
+          add('p', '서버에 전달 중(executing)');
+          add('p',
+            '사람 확인 후 요청을 전달하는 중이며 처리 결과는 아직 확인되지 않았습니다.');
+          break;
+
+        case 'pending':
+          add('p', '서버 접수·처리 중(pending)');
+          add('p', '요청 접수 응답(ACK)은 실제 조치 효과가 아닙니다.');
+          add('p', '연동 시스템의 실제 처리 결과는 아직 확인되지 않았습니다.');
+          break;
+
+        case 'succeeded':
+          if (observation?.effectApplied === true &&
+              typeof observation.observedAt === 'string' &&
+              Number.isFinite(Date.parse(observation.observedAt)) &&
+              typeof receipt?.receiptId === 'string' &&
+              receipt.receiptId.trim() !== '') {
+            add('p', '효과 확인(succeeded)');
+            add('p', '관측 시각: ' + observation.observedAt);
+            add('p', 'effectApplied: true');
+            add('p', 'receiptId: ' + receipt.receiptId);
+          } else {
+            showUnknown();
+          }
+          break;
+
+        case 'denied':
+          add('p', '연동 시스템 거절(denied)');
+          add('p', message || '연동 시스템이 조치 요청을 거절했습니다.');
+          break;
+
+        case 'failed':
+          add('p', '연동 시스템 처리 실패(failed)');
+          add('p', message || '연동 시스템에서 조치 처리에 실패했습니다.');
+          break;
+
+        case 'unknown':
+          showUnknown();
+          break;
+
+        case 'expired':
+          add('p', '확인 기한 지남(expired)');
+          add('p', '이번 준비 상태로는 조치를 집행할 수 없습니다.');
+          add('p', '필요한 경우 제공 화면에서 조치를 다시 준비하세요.');
+          break;
+
+        case 'error':
+          add('p', '요청 처리 안 됨(error)');
+          add('p', '요청 오류의 원인을 확인하세요.');
+          break;
+
+        default:
+          add('p', '조치 상태 확인 불가');
+          showUnknown();
+          break;
+      }
+
+      if (typeof error?.code === 'string') {
+        add('p', '오류 코드: ' + error.code);
+      }
+
+      if (typeof error?.message === 'string') {
+        add('p', '오류 메시지: ' + error.message);
+      }
+
+      add('p',
+        '조치 화면 취소는 이미 서버에 전달된 조치의 효과를 되돌리는 기능이 아닙니다.');
+
+      return root;
+    },
   };
 }
