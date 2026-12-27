@@ -462,7 +462,32 @@ export function createStudentView() {
         add(detail, 'p', '기기 상태: ' +
           stateLabel(deviceLabels, event.state.device));
 
-        // No security action buttons or requests in stage 15.
+        // Stage 16: unsupported action notices only.
+        if (Array.isArray(event.supportedActions) &&
+            event.supportedActions.length > 0) {
+
+          add(detail, 'h4', '미지원 조치 안내');
+
+          add(detail, 'p',
+            '조치 실행 연결은 준비 중입니다.');
+
+          for (const action of event.supportedActions) {
+            if (typeof action !== 'string' ||
+                action.trim() === '') {
+              continue;
+            }
+
+            const button = add(
+              detail, 'button', action + ' 미지원'
+            );
+
+            button.type = 'button';
+            button.disabled = true;
+          }
+
+          add(detail, 'p',
+            '아직 지원하지 않는 조치이며 실제 조치 요청을 전송하지 않습니다.');
+        }
       }
 
       function renderList() {
@@ -529,7 +554,295 @@ export function createStudentView() {
 
       return root;
     },
-    renderStatus() { return '학생 구현 대기: 기기·세션·알림과 연결 점검 상태를 구분하세요.'; },
+    renderStatus({ devices, sessions, notifications, diagnostics, mode }) {
+      const root = document.createElement('section');
+
+      function add(parent, tag, text) {
+        const element = document.createElement(tag);
+        element.textContent = text;
+        parent.appendChild(element);
+        return element;
+      }
+
+      function value(input) {
+        return input == null || input === ''
+          ? '확인 불가'
+          : String(input);
+      }
+
+      const deviceLabels = {
+        compliant: '보안 기준 충족',
+        noncompliant: '보안 기준 미충족',
+        unknown: '확인 불가',
+      };
+
+      const sessionLabels = {
+        active: '활성',
+        expired: '만료',
+        revoked: '철회됨',
+        unknown: '확인 불가',
+      };
+
+      const modeLabels = {
+        connected: '연결됨',
+        demo: '예제 자료(실제 연결 아님)',
+        disconnected: '연결 없음',
+        unknown: '확인 불가',
+      };
+
+      function stateLabel(labels, raw) {
+        const code = raw == null || raw === ''
+          ? 'unknown'
+          : String(raw);
+
+        const label = Object.hasOwn(labels, code)
+          ? labels[code]
+          : '확인 불가';
+
+        return label + '(' + code + ')';
+      }
+
+      function section(title) {
+        const element = document.createElement('section');
+        root.appendChild(element);
+        add(element, 'h3', title);
+        return element;
+      }
+
+      function retry(parent) {
+        add(parent, 'p',
+          '다시 시도는 위쪽 다시 불러오기 버튼을 직접 누르세요.');
+      }
+
+      function failure(parent, title, error) {
+        const code = value(error?.code);
+
+        add(parent, 'p',
+          title + '을(를) 불러오지 못했습니다: ' +
+          value(error?.message));
+
+        add(parent, 'p', '오류 코드: ' + code);
+
+        if (code.includes('TIMEOUT')) {
+          add(parent, 'p', '서버 응답 시간 초과');
+        }
+
+        if (code === 'CONTRACT_MISMATCH') {
+          add(parent, 'p', '응답 계약 불일치: 확인 불가');
+        }
+
+        retry(parent);
+      }
+
+      function showMode(parent, resourceMode) {
+        if (Object.hasOwn(modeLabels, resourceMode)) {
+          add(parent, 'p',
+            '데이터 상태: ' + modeLabels[resourceMode]);
+        }
+      }
+
+      function renderResource(parent, title, resource, renderData) {
+        showMode(parent, resource?.mode);
+
+        if (resource?.status === 'idle') {
+          add(parent, 'p', '아직 조회하지 않았습니다.');
+          return;
+        }
+
+        if (resource?.status === 'loading') {
+          add(parent, 'p', '불러오는 중');
+          return;
+        }
+
+        if (resource?.status === 'error') {
+          failure(parent, title, resource.error);
+          return;
+        }
+
+        if (resource?.status !== 'ok' || resource.data == null) {
+          add(parent, 'p', title + ' 확인 불가');
+          retry(parent);
+          return;
+        }
+
+        renderData(parent, resource.data);
+      }
+
+      add(root, 'h2', '기기·세션·알림 및 연결 점검');
+      showMode(root, mode);
+
+      const deviceSection = section('등록 기기');
+
+      add(deviceSection, 'p',
+        '본인 명의로 등록되고 회수되지 않은 기기 최대 100개입니다.');
+
+      renderResource(deviceSection, '기기 목록', devices,
+        (parent, data) => {
+          if (!Array.isArray(data)) {
+            add(parent, 'p', '기기 목록 확인 불가');
+            retry(parent);
+            return;
+          }
+
+          if (data.length === 0) {
+            add(parent, 'p', '등록된 기기가 없습니다.');
+            return;
+          }
+
+          const list = document.createElement('ul');
+          parent.appendChild(list);
+
+          for (const device of data) {
+            add(list, 'li',
+              '기기 이름: ' + value(device.label) +
+              ' / 보안 상태: ' +
+              stateLabel(deviceLabels, device.status));
+          }
+        });
+
+      const sessionSection = section('현재 연결 세션');
+
+      add(sessionSection, 'p',
+        '현재 검증된 연결 한 개만 조회하며 과거 세션 전체 목록이 아닙니다.');
+
+      renderResource(sessionSection, '세션 목록', sessions,
+        (parent, data) => {
+          if (!Array.isArray(data)) {
+            add(parent, 'p', '세션 목록 확인 불가');
+            retry(parent);
+            return;
+          }
+
+          if (data.length === 0) {
+            add(parent, 'p', '현재 연결 없음');
+            return;
+          }
+
+          const list = document.createElement('ul');
+          parent.appendChild(list);
+
+          for (const session of data) {
+            add(list, 'li',
+              '세션 ID: ' + value(session.id) +
+              ' / 세션 상태: ' +
+              stateLabel(sessionLabels, session.status));
+          }
+        });
+
+      const notificationSection = section('보안 알림');
+
+      if (!Array.isArray(notifications)) {
+        add(notificationSection, 'p', '알림 확인 불가');
+      } else if (notifications.length === 0) {
+        add(notificationSection, 'p', '주의할 알림이 없습니다.');
+      } else {
+        const list = document.createElement('ul');
+        notificationSection.appendChild(list);
+
+        for (const notification of notifications) {
+          const item = document.createElement('li');
+          list.appendChild(item);
+
+          add(item, 'p',
+            '자료(resource): ' + value(notification.resource));
+
+          add(item, 'p',
+            '코드(code): ' + value(notification.code));
+
+          add(item, 'p',
+            '메시지(message): ' + value(notification.message));
+        }
+      }
+
+      const diagnosticSection = section('연결 진단 정보');
+
+      add(diagnosticSection, 'p',
+        '도움 요청에 필요한 허용된 진단 정보만 복사합니다.');
+
+      const copyButton = add(
+        diagnosticSection, 'button', '도움정보 복사'
+      );
+
+      copyButton.type = 'button';
+      copyButton.disabled = true;
+
+      const copyStatus = add(diagnosticSection, 'p', '');
+      copyStatus.setAttribute('aria-live', 'polite');
+
+      if (diagnostics?.status === 'idle') {
+        add(diagnosticSection, 'p',
+          '제공 화면의 도움정보 불러오기 버튼을 직접 누르세요.');
+      }
+
+      renderResource(
+        diagnosticSection, '진단 정보', diagnostics,
+        (parent, data) => {
+          if (typeof data !== 'object' || Array.isArray(data)) {
+            add(parent, 'p', '진단 정보 확인 불가');
+            return;
+          }
+
+          if (Object.keys(data).length === 0) {
+            add(parent, 'p', '표시할 진단 정보가 없습니다.');
+            return;
+          }
+
+          // Only explicitly permitted scalar fields.
+          function safeField(input) {
+            return typeof input === 'string' && input.length > 0
+              ? input
+              : '확인 불가';
+          }
+
+          const safeDiagnostics = {
+            requestId: safeField(data.requestId),
+            component: safeField(data.component),
+            version: safeField(data.version),
+            checkedAt: safeField(data.checkedAt),
+            engine: {
+              mode: safeField(data.engine?.mode),
+              code: safeField(data.engine?.code),
+            },
+          };
+
+          add(parent, 'p',
+            'requestId: ' + safeDiagnostics.requestId);
+
+          add(parent, 'p',
+            'component: ' + safeDiagnostics.component);
+
+          add(parent, 'p',
+            'version: ' + safeDiagnostics.version);
+
+          add(parent, 'p',
+            'checkedAt: ' + safeDiagnostics.checkedAt);
+
+          add(parent, 'p',
+            'engine.mode: ' + safeDiagnostics.engine.mode);
+
+          add(parent, 'p',
+            'engine.code: ' + safeDiagnostics.engine.code);
+
+          copyButton.disabled = false;
+
+          copyButton.addEventListener('click', async () => {
+            try {
+              await navigator.clipboard.writeText(
+                JSON.stringify(safeDiagnostics, null, 2)
+              );
+
+              copyStatus.textContent =
+                '도움정보를 클립보드에 복사했습니다.';
+            } catch {
+              copyStatus.textContent =
+                '복사하지 못했습니다. 표시된 진단 정보를 직접 선택해 복사하세요.';
+            }
+          });
+        }
+      );
+
+      return root;
+    },
     renderVulnerabilities() { return '학생 구현 대기: 정확한 설치 버전·OSV 출처·조회 시각·부분 결과·조회 실패를 구분하세요.'; },
     renderAiConnection() { return '학생 구현 대기: 모델 응답 점검과 실제 사건 설명을 구분하고 AI 오류·취소·수동 복구를 안내하세요.'; },
     renderExplanation() { return '학생 구현 대기: 선택한 사건의 근거·규칙·현재 상태와 AI 설명을 연결하세요. 제안은 자동 실행하지 않습니다.'; },
