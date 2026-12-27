@@ -843,7 +843,341 @@ export function createStudentView() {
 
       return root;
     },
-    renderVulnerabilities() { return '학생 구현 대기: 정확한 설치 버전·OSV 출처·조회 시각·부분 결과·조회 실패를 구분하세요.'; },
+    renderVulnerabilities({
+      status,
+      mode,
+      data,
+      error
+    } = {}) {
+      const root = document.createElement('section');
+
+      const add = (tag, text) => {
+        const node = document.createElement(tag);
+        node.textContent = String(text);
+        root.appendChild(node);
+        return node;
+      };
+
+      const retry = () => {
+        add('p',
+          '필요한 경우 제공 화면의 설치 패키지 조회 버튼을 직접 누르세요.');
+      };
+
+      add('h3', '설치 패키지 및 알려진 취약점 조회');
+
+      add('p',
+        'package-lock.json과 실제 설치된 패키지 메타데이터를 대조한 조회 결과를 표시합니다.');
+
+      add('p',
+        'OSV 조회 결과만으로 패키지나 앱 전체의 안전성을 보장할 수 없습니다.');
+
+      if (mode === 'demo') {
+        add('p', '데이터 상태: 예제 자료(demo)');
+        add('p', '실제 설치 패키지의 조회 결과가 아닙니다.');
+      } else if (mode === 'disconnected') {
+        add('p', '데이터 상태: 연결 없음(disconnected)');
+      } else if (mode === 'unknown') {
+        add('p', '데이터 상태: 확인 불가(unknown)');
+      }
+
+      if (status === 'idle') {
+        add('p', '아직 조회 전(idle)');
+        retry();
+        return root;
+      }
+
+      if (status === 'loading') {
+        add('p', '취약점 정보 조회 중(loading)');
+        add('p',
+          '이전 조회 결과는 현재 확인 결과로 표시하지 않습니다.');
+        return root;
+      }
+
+      if (status === 'error') {
+        const code =
+          typeof error?.code === 'string'
+            ? error.code
+            : 'UNVERIFIED';
+
+        const message =
+          typeof error?.message === 'string'
+            ? error.message
+            : '패키지 조회 결과를 확인할 수 없습니다.';
+
+        add('p', '조회 실패: ' + message);
+        add('p', '오류 코드: ' + code);
+
+        if (code === 'CANCELLED') {
+          add('p', '조회가 취소되었습니다.');
+        } else if (code.includes('TIMEOUT')) {
+          add('p', '조회 제한 시간이 초과되었습니다.');
+        } else if (code === 'CONTRACT_MISMATCH') {
+          add('p', '조회 응답 계약을 확인할 수 없습니다.');
+        }
+
+        add('p',
+          '조회 실패는 알려진 취약점이 없다는 의미가 아닙니다.');
+
+        add('p',
+          '이전 조회 결과는 현재 확인 결과로 표시하지 않습니다.');
+
+        retry();
+        return root;
+      }
+
+      if (status !== 'ok' ||
+          !data ||
+          !Array.isArray(data.packages)) {
+        add('p', '조회 결과 확인 불가');
+        retry();
+        return root;
+      }
+
+      add('h4', '전체 조회 상태');
+
+      switch (data.status) {
+        case 'complete':
+          add('p', '모두 조회(complete)');
+          add('p',
+            '설정된 조회 범위의 패키지 조회가 완료되었습니다.');
+          break;
+
+        case 'partial':
+          add('p', '일부 조회 실패(partial)');
+          add('p',
+            '일부 패키지의 조회 결과를 확인할 수 없습니다.');
+          add('p',
+            '이미 전달받은 취약점 정보는 유지합니다.');
+          break;
+
+        case 'not_checked':
+          add('p', '아직 조회 안 함(not_checked)');
+          add('p',
+            '승인된 공개 패키지 조회 대상이 없거나 아직 조회하지 않았습니다.');
+          break;
+
+        case 'not_configured':
+          add('p', '조회 준비 미완료(not_configured)');
+          add('p',
+            '조회 대상 프로젝트 설정이 필요합니다.');
+          add('p',
+            '대상 프로젝트와 허용 패키지는 운영자가 설정합니다.');
+          break;
+
+        case 'unverifiable':
+          add('p', 'lock 파일 확인 불가(unverifiable)');
+          add('p',
+            '정확한 설치 버전과 취약점 조회 결과를 확인할 수 없습니다.');
+          break;
+
+        default:
+          add('p', '전체 조회 상태 확인 불가');
+          retry();
+          return root;
+      }
+
+      if (data.status !== 'complete') {
+        add('p',
+          '미조회 또는 조회 실패를 취약점 없음으로 판단하지 마세요.');
+      }
+
+      const hasText = value =>
+        typeof value === 'string' && value.trim() !== '';
+
+      const addField = (label, value) => {
+        if (hasText(value) || Number.isSafeInteger(value)) {
+          add('p', label + ': ' + value);
+        }
+      };
+
+      add('h4', '전체 조회 정보');
+
+      addField('lockfileVersion', data.lockfileVersion);
+      addField('lockfileHash', data.lockfileHash);
+      addField('전체 조회 시각(checkedAt)', data.checkedAt);
+
+      add('h4', '설치 패키지별 조회 결과');
+
+      if (data.packages.length === 0) {
+        add('p', '표시할 패키지 조회 결과가 없습니다.');
+        add('p',
+          '패키지 결과가 비어 있다는 사실만으로 취약점이 없다고 판단할 수 없습니다.');
+        retry();
+        return root;
+      }
+
+      const exactVersion =
+        /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/;
+
+      const append = (parent, tag, text) => {
+        const node = document.createElement(tag);
+
+        if (text !== undefined) {
+          node.textContent = String(text);
+        }
+
+        parent.appendChild(node);
+        return node;
+      };
+
+      const table = append(root, 'table');
+
+      append(table, 'caption',
+        '전달받은 설치 패키지 버전 및 취약점 조회 정보');
+
+      const thead = append(table, 'thead');
+      const header = append(thead, 'tr');
+
+      for (const label of [
+        '패키지 이름',
+        '설치 버전',
+        '조회 상태',
+        '조회 출처',
+        '조회 시각',
+        '취약점 정보'
+      ]) {
+        const th = append(header, 'th', label);
+        th.setAttribute('scope', 'col');
+      }
+
+      const tbody = append(table, 'tbody');
+
+      for (const pkg of data.packages) {
+        if (!pkg || typeof pkg !== 'object') {
+          add('p', '패키지 응답 항목을 확인할 수 없습니다.');
+          continue;
+        }
+
+        const validName = hasText(pkg.name);
+
+        const validVersion =
+          hasText(pkg.version) &&
+          exactVersion.test(pkg.version);
+
+        const row = append(tbody, 'tr');
+
+        if (validName) {
+          row.setAttribute(
+            'data-student-package-name',
+            pkg.name
+          );
+        }
+
+        if (validVersion) {
+          row.setAttribute(
+            'data-student-package-version',
+            pkg.version
+          );
+        }
+
+        append(row, 'td',
+          validName ? pkg.name : '확인 불가');
+
+        append(row, 'td',
+          validVersion
+            ? pkg.version
+            : '정확한 설치 버전 확인 불가');
+
+        const vulnerabilities =
+          Array.isArray(pkg.vulnerabilities)
+            ? pkg.vulnerabilities
+            : [];
+
+        const validVulnerabilities =
+          vulnerabilities.filter(item =>
+            item && hasText(item.id)
+          );
+
+        const statusCell = append(row, 'td');
+
+        if (!validName || !validVersion) {
+          append(statusCell, 'p',
+            '패키지 식별 정보 확인 불가(unverifiable)');
+
+        } else if (pkg.status === 'known_vulnerabilities') {
+          if (validVulnerabilities.length > 0) {
+            append(statusCell, 'p',
+              '알려진 항목 있음(known_vulnerabilities)');
+          } else {
+            append(statusCell, 'p',
+              '취약점 상세 정보 확인 불가(unverifiable)');
+          }
+
+        } else if (pkg.status === 'none_found') {
+          if (Array.isArray(pkg.vulnerabilities) &&
+              vulnerabilities.length === 0) {
+            append(statusCell, 'p',
+              '알려진 항목 없음(none_found)');
+
+            append(statusCell, 'p',
+              '조회 범위에서 알려진 취약점이 발견되지 않았습니다.');
+
+            append(statusCell, 'p',
+              '패키지의 안전성을 보장하지 않습니다.');
+          } else {
+            append(statusCell, 'p',
+              '조회 결과 불일치(unverifiable)');
+          }
+
+        } else if (pkg.status === 'unverifiable') {
+          if (validVulnerabilities.length > 0) {
+            append(statusCell, 'p',
+              '일부 확인·전체 조회 확인 불가(unverifiable)');
+          } else {
+            append(statusCell, 'p',
+              '조회 확인 불가(unverifiable)');
+          }
+
+          append(statusCell, 'p',
+            '조회 실패를 취약점 없음으로 판단하지 마세요.');
+
+        } else {
+          append(statusCell, 'p',
+            '조회 상태 확인 불가(unverifiable)');
+        }
+
+        append(row, 'td',
+          hasText(pkg.source)
+            ? pkg.source
+            : '확인 불가');
+
+        append(row, 'td',
+          hasText(pkg.checkedAt)
+            ? pkg.checkedAt
+            : '확인 불가');
+
+        const vulnerabilityCell = append(row, 'td');
+
+        if (validVulnerabilities.length > 0) {
+          const list = append(vulnerabilityCell, 'ul');
+
+          for (const item of validVulnerabilities) {
+            const li = append(list, 'li');
+
+            append(li, 'p', '취약점 ID: ' + item.id);
+
+            append(li, 'p',
+              '수정 시각(modified): ' +
+              (hasText(item.modified)
+                ? item.modified
+                : '확인 불가'));
+          }
+
+          if (pkg.status === 'unverifiable' ||
+              data.status === 'partial') {
+            append(vulnerabilityCell, 'p',
+              '이미 전달받은 취약점 ID는 유지합니다.');
+          }
+        } else {
+          append(vulnerabilityCell, 'p',
+            '전달된 취약점 ID 없음');
+        }
+      }
+
+      retry();
+
+      return root;
+    },
     renderAiConnection({
       status, mode, data, error, checkedAt, explanationAccepted
     } = {}) {
